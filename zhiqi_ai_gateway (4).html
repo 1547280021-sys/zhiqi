@@ -1,0 +1,2914 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZhiQi - Unified LLM API Gateway</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#040407',
+                        panelBg: 'rgba(10, 10, 18, 0.45)',
+                        borderGlow: 'rgba(59, 130, 246, 0.35)',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #040407;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            /* 100% 还原参考图中的几何微点阵背景 */
+            background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1.2px, transparent 1.2px);
+            background-size: 24px 24px;
+            background-position: center top;
+        }
+
+        /* 完美还原参考图中的斜向淡蓝色高光光束叠层 */
+        .light-beams {
+            position: fixed;
+            top: -10%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 150vw;
+            height: 120vh;
+            pointer-events: none;
+            z-index: 0;
+            /* 采用三层不同旋转角、不同羽化值的放射性线性渐变，完美重现参考图中深浅不一的三维聚光灯轴 */
+            background: 
+                radial-gradient(ellipse at 50% 0%, rgba(30, 58, 138, 0.25) 0%, rgba(15, 23, 42, 0) 65%),
+                linear-gradient(168deg, transparent 25%, rgba(56, 189, 248, 0.08) 38%, rgba(14, 165, 233, 0.12) 44%, rgba(56, 189, 248, 0.05) 50%, transparent 60%),
+                linear-gradient(192deg, transparent 20%, rgba(56, 189, 248, 0.07) 34%, rgba(14, 165, 233, 0.10) 40%, rgba(56, 189, 248, 0.04) 47%, transparent 58%);
+            filter: blur(20px);
+            mix-blend-mode: screen;
+            opacity: 0.95;
+        }
+
+        /* 拟态玻璃通用样式 */
+        .glass-panel {
+            background: rgba(8, 8, 16, 0.65);
+            backdrop-filter: blur(18px) saturate(140%);
+            -webkit-backdrop-filter: blur(18px) saturate(140%);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        /* 蓝色高光边框 */
+        .glass-glow-border {
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.05);
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .glass-glow-border:hover {
+            border: 1px solid rgba(59, 130, 246, 0.55);
+            box-shadow: 0 0 25px rgba(59, 130, 246, 0.22);
+            transform: translateY(-2px);
+        }
+
+        /* 弹簧阻尼物理动画 */
+        .spring-ease {
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .spring-ease:hover {
+            transform: scale(1.03);
+        }
+        .spring-ease:active {
+            transform: scale(0.97);
+        }
+
+        /* 🚀 首页及表单“立即接入/确认提交”蓝/紫/白彩色渐变旋绕光效样式 */
+        .glowing-btn-container {
+            position: relative;
+            padding: 1.5px; /* 旋绕流光描边厚度 */
+            border-radius: 14px; /* 外框柔和倒角 */
+            background: transparent;
+            overflow: hidden;
+            display: inline-flex;
+            z-index: 1;
+        }
+
+        .glowing-btn-container::before {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 350%;
+            /* 完美的蓝、紫、白渐变旋绕色盘 */
+            background: conic-gradient(
+                from 0deg,
+                #3b82f6,      /* 科技蓝 */
+                #8b5cf6,      /* 极光紫 */
+                #ffffff,      /* 纯净白 */
+                transparent 25%,
+                transparent 50%,
+                #3b82f6,
+                #8b5cf6,
+                #ffffff,
+                transparent 75%,
+                transparent 100%,
+                #3b82f6
+            );
+            top: -125%;
+            left: -50%;
+            animation: rotateGlow 4s linear infinite;
+            z-index: -2;
+        }
+
+        /* 内层暗盾遮蔽层，保留极致边缘发光线 */
+        .glowing-btn-container::after {
+            content: '';
+            position: absolute;
+            inset: 1.5px;
+            background: #040407; /* 与 body 纯黑完全同步 */
+            border-radius: 13px;
+            z-index: -1;
+            transition: background 0.3s;
+        }
+
+        /* 悬停时唤起深邃霓虹重投影 */
+        .glowing-btn-container:hover::after {
+            background: #090912;
+        }
+
+        @keyframes rotateGlow {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 鼠标跟随高光 */
+        #mouse-glow {
+            position: fixed;
+            width: 550px;
+            height: 550px;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.09) 0%, rgba(59, 130, 246, 0.02) 45%, transparent 75%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1;
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s;
+        }
+
+        /* 无限横向滚动动画 */
+        @keyframes scroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        .infinite-scroll-track {
+            display: flex;
+            width: max-content;
+            animation: scroll 35s linear infinite;
+        }
+        .infinite-scroll-track:hover {
+            animation-play-state: paused;
+        }
+
+        /* 入场渐入渐显动画 (Observer 触发) */
+        .scroll-reveal {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275), transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .scroll-reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 炫酷科技边框角件 */
+        .tech-corner::before {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: -1px;
+            width: 10px;
+            height: 10px;
+            border-top: 2px solid #3b82f6;
+            border-left: 2px solid #3b82f6;
+            pointer-events: none;
+        }
+        .tech-corner::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            right: -1px;
+            width: 10px;
+            height: 10px;
+            border-bottom: 2px solid #3b82f6;
+            border-right: 2px solid #3b82f6;
+            pointer-events: none;
+        }
+
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(10, 10, 20, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(59, 130, 246, 0.3);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(59, 130, 246, 0.6);
+        }
+
+        /* 打字机光标动画 */
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+        .cursor-blink::after {
+            content: '|';
+            animation: blink 1s step-end infinite;
+            color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="min-h-screen relative selection:bg-blue-600/30 selection:text-blue-300">
+
+    <!-- 顶层遮罩：冷色霓虹氛围灯 -->
+    <div class="fixed top-[-25%] left-[-15%] w-[70%] h-[70%] rounded-full bg-blue-950/15 blur-[160px] pointer-events-none z-0"></div>
+    <div class="fixed bottom-[-20%] right-[-10%] w-[60%] h-[60%] rounded-full bg-purple-950/10 blur-[150px] pointer-events-none z-0"></div>
+
+    <!-- 100%还原参考图的淡蓝色锥形高光照射光束 -->
+    <div class="light-beams"></div>
+
+    <!-- 鼠标追踪的高灵敏度环境 light aura -->
+    <div id="mouse-glow"></div>
+
+    <!-- 背景粒子画布：渲染参考图中的高亮尘埃发光微粒 -->
+    <canvas id="bg-particles" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-90"></canvas>
+
+    <!-- ==============================================
+         SPA 状态容器 (首页 & 控制台) 
+         ============================================== -->
+    <div id="app" class="relative z-10 flex flex-col min-h-screen">
+
+        <!-- 全局顶部导航栏 -->
+        <header class="sticky top-0 z-50 w-full border-b border-white/5 glass-panel transition-all duration-300">
+            <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+                <!-- 左侧：Logo 与 站点名、一级导航 -->
+                <div class="flex items-center space-x-10">
+                    <a href="#" onclick="switchPage('home')" class="flex items-center space-x-3 group">
+                        <!-- 科技感镂空SVG Logo -->
+                        <div class="relative w-10 h-10 flex items-center justify-center bg-blue-500/10 rounded-xl border border-blue-500/30 group-hover:border-blue-500/80 transition-all duration-300 shadow-[0_0_15px_rgba(59,130,246,0.2)]">
+                            <svg class="w-6 h-6 text-blue-400 group-hover:text-blue-300 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                            </svg>
+                        </div>
+                        <span id="site-logo-text" class="text-xl font-bold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-blue-400">ZhiQi</span>
+                    </a>
+
+                    <nav class="hidden md:flex items-center space-x-1">
+                        <button onclick="switchPage('home')" id="nav-home-btn" class="px-5 py-2 rounded-lg text-sm font-medium text-blue-400 bg-white/5 transition-all">Home</button>
+                        <button onclick="switchPage('console')" id="nav-console-btn" class="px-5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-all">Console</button>
+                    </nav>
+                </div>
+
+                <!-- 右侧：通知、语言、登录 -->
+                <div class="flex items-center space-x-4">
+                    <!-- 通知 Icon 及其下拉面板 -->
+                    <div class="relative">
+                        <button id="notification-btn" class="relative w-10 h-10 flex items-center justify-center rounded-lg border border-white/5 hover:border-white/20 bg-white/5 hover:bg-white/10 spring-ease transition-all" onclick="toggleNotificationDropdown(event)">
+                            <i class="fa-regular fa-bell text-slate-400 hover:text-white"></i>
+                            <span id="notification-badge" class="absolute top-2 right-2 w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
+                        </button>
+
+                        <!-- 下拉面板 (拟态玻璃科技风) -->
+                        <div id="notification-dropdown" class="absolute right-0 mt-3 w-80 glass-panel rounded-2xl p-4 hidden z-50 shadow-2xl border border-blue-500/20 transform origin-top-right transition-all duration-200 scale-95 opacity-0">
+                            <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-3">
+                                <span class="text-xs font-bold text-white flex items-center space-x-2">
+                                    <i class="fa-solid fa-circle-nodes text-blue-400"></i>
+                                    <span id="notif-title-text">System Notifications</span>
+                                </span>
+                                <button onclick="clearNotifications(event)" id="notif-clear-text" class="text-[10px] text-blue-400 hover:text-blue-300 transition-colors">Mark all as read</button>
+                            </div>
+                            <div class="space-y-3.5 max-h-64 overflow-y-auto pr-1" id="notification-list">
+                                <!-- 通知 1 -->
+                                <div class="p-2.5 rounded-xl bg-white/5 border border-white/5 hover:border-blue-500/20 transition-all cursor-pointer">
+                                    <div class="flex justify-between items-start mb-1">
+                                        <span class="text-xs font-semibold text-blue-400" id="notif-badge-1">System Upgrade</span>
+                                        <span class="text-[9px] text-slate-500" id="notif-time-1">Just now</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-300 leading-relaxed" id="notif-desc-1">DeepSeek-R1 direct inference channels have been expanded. Latency is reduced by 15%.</p>
+                                </div>
+                                <!-- 通知 2 -->
+                                <div class="p-2.5 rounded-xl bg-white/5 border border-white/5 hover:border-blue-500/20 transition-all cursor-pointer">
+                                    <div class="flex justify-between items-start mb-1">
+                                        <span class="text-xs font-semibold text-indigo-400" id="notif-badge-2">Quota Issued</span>
+                                        <span class="text-[9px] text-slate-500" id="notif-time-2">2h ago</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-300 leading-relaxed" id="notif-desc-2">Successfully claimed ¥500 trial quota. High availability load balance activated.</p>
+                                </div>
+                                <!-- 通知 3 -->
+                                <div class="p-2.5 rounded-xl bg-white/5 border border-white/5 hover:border-blue-500/20 transition-all cursor-pointer">
+                                    <div class="flex justify-between items-start mb-1">
+                                        <span class="text-xs font-semibold text-slate-400" id="notif-badge-3">Security Bulletin</span>
+                                        <span class="text-[9px] text-slate-500" id="notif-time-3">Yesterday</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-300 leading-relaxed" id="notif-desc-3">Multi-datacenter elastic routing nodes validated. Zero-log privacy isolation initialized.</p>
+                                </div>
+                            </div>
+                            <div class="mt-3 pt-2 border-t border-white/5 text-center">
+                                <button onclick="switchPage('console'); showConsoleTab('logs-use'); toggleNotificationDropdown(event);" id="notif-viewall-text" class="text-[10px] text-slate-400 hover:text-white transition-colors block w-full text-center">View full request logs &rarr;</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 语言 Icon -->
+                    <button class="w-10 h-10 flex items-center justify-center rounded-lg border border-white/5 hover:border-white/20 bg-white/5 hover:bg-white/10 spring-ease transition-all" onclick="toggleLanguage()">
+                        <i class="fa-solid fa-globe text-slate-400 hover:text-white"></i>
+                    </button>
+
+                    <!-- 登录/状态 按钮 -->
+                    <button onclick="switchPage('login')" id="header-auth-btn" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-lg shadow-lg shadow-blue-600/20 hover:shadow-blue-500/30 border border-blue-400/20 transition-all spring-ease">
+                        Log In
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- ==============================================
+             PAGE 1: 首页 (Home Page) 
+             ============================================== -->
+        <main id="page-home" class="flex-grow">
+            <!-- 1. 英雄海报区 (Hero Section) -->
+            <section class="relative min-h-[85vh] flex items-center justify-center py-20 px-6 overflow-hidden">
+                <div class="max-w-5xl text-center z-10 space-y-8">
+                    <!-- 闪耀微标 -->
+                    <div class="inline-flex items-center space-x-2 px-4 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-semibold text-blue-400 uppercase tracking-widest shadow-[0_0_15px_rgba(59,130,246,0.15)] mx-auto animate-pulse">
+                        <i class="fa-solid fa-sparkles"></i>
+                        <span id="hero-badge-text">Next-Gen AI Aggregation Control Hub</span>
+                    </div>
+
+                    <!-- 主标题 -->
+                    <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight leading-tight md:leading-none">
+                        <span id="hero-title-1" class="bg-clip-text text-transparent bg-gradient-to-b from-white to-slate-400">Unified LLM</span>
+                        <span id="hero-title-2" class="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-500">API Gateway</span>
+                    </h1>
+
+                    <!-- 副标题 -->
+                    <p id="hero-subtitle" class="text-lg md:text-2xl text-slate-400 font-light tracking-wide max-w-3xl mx-auto">
+                        Better Price | Higher Stability | Rapid Integration
+                    </p>
+
+                    <!-- 🚀 按钮行动组 (为立即接入按键添加蓝/紫/白的彩色渐变旋绕描边光效) -->
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+                        <div class="glowing-btn-container spring-ease w-full sm:w-auto shadow-[0_0_30px_rgba(139,92,246,0.22)]">
+                            <button onclick="switchPage('login')" class="w-full sm:w-auto px-10 py-4 bg-black/90 hover:bg-white/[0.03] text-white font-semibold rounded-[12px] flex items-center justify-center space-x-2.5 transition-colors duration-300">
+                                <span id="hero-get-started-text" class="bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-blue-400">Get Started Now</span>
+                                <i class="fa-solid fa-arrow-right text-xs text-blue-400"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 大模型供应商滚动板块 (Brand Scroller) -->
+            <section class="w-full py-10 border-y border-white/5 glass-panel overflow-hidden relative">
+                <!-- 遮罩发光边框以融合两边 -->
+                <div class="absolute left-0 top-0 bottom-0 w-32 bg-gradient-to-r from-darkBg to-transparent z-10 pointer-events-none"></div>
+                <div class="absolute right-0 top-0 bottom-0 w-32 bg-gradient-to-l from-darkBg to-transparent z-10 pointer-events-none"></div>
+                
+                <div class="infinite-scroll-track gap-16 items-center">
+                    <!-- 第一组 Logo -->
+                    <div class="flex items-center space-x-24 opacity-35 hover:opacity-80 transition-opacity duration-500">
+                        <svg class="h-8 w-auto text-slate-400 grayscale" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">OPENAI</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">ANTHROPIC</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">GOOGLE GEMINI</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">DEEPSEEK</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">META LLAMA</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">MISTRAL</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">BAIDU ERNIE</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">QWEN ALIBABA</span>
+                    </div>
+                    <!-- 复制一组保证循环滚动无缝 -->
+                    <div class="flex items-center space-x-24 opacity-35 hover:opacity-80 transition-opacity duration-500">
+                        <svg class="h-8 w-auto text-slate-400 grayscale" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">OPENAI</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">ANTHROPIC</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">GOOGLE GEMINI</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">DEEPSEEK</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">META LLAMA</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">MISTRAL</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">BAIDU ERNIE</span>
+                        <span class="text-xl font-bold font-mono tracking-widest text-slate-400">QWEN ALIBABA</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 热门大模型板块 (Hot Models) -->
+            <section class="max-w-7xl mx-auto px-6 py-28 scroll-reveal">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-12">
+                    <div class="space-y-3">
+                        <span class="text-xs font-bold text-blue-500 tracking-wider uppercase" id="hot-sub-text">High Performance API</span>
+                        <h2 class="text-3xl md:text-4xl font-bold" id="hot-title-text">Popular LLM APIs</h2>
+                        <p class="text-slate-400 max-w-xl" id="hot-desc-text">We deeply aggregate top endpoints from industry leaders. Simplified single API schemas, robustly supporting massive traffic.</p>
+                    </div>
+                    <!-- 右侧：更多模型的入口 -->
+                    <button onclick="switchPage('console'); showConsoleTab('model-management');" class="mt-4 md:mt-0 flex items-center space-x-2 text-blue-400 hover:text-blue-300 font-semibold group transition-all">
+                        <span id="hot-view-all-btn">Browse all 50+ models</span>
+                        <i class="fa-solid fa-arrow-right text-xs group-hover:translate-x-1 transition-transform"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- 模型 1 -->
+                    <div class="glass-panel glass-glow-border tech-corner relative p-6 rounded-2xl flex flex-col justify-between min-h-[220px]">
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <div class="px-3 py-1 bg-green-500/10 text-green-400 border border-green-500/25 rounded-md text-[10px] font-mono tracking-wider" id="model-tag-1">
+                                    RECOMMENDED
+                                </div>
+                                <i class="fa-solid fa-brain text-blue-400 text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-bold text-white mb-1">DeepSeek R1</h3>
+                                <p class="text-xs text-slate-400 line-clamp-2" id="model-desc-1">Ultimate reasoning power. Offering market-leading performance in math and code logic at incredibly low cost.</p>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center pt-4 border-t border-white/5 text-xs text-slate-400">
+                            <span>Input: <strong class="text-white">¥1.00</strong> / M</span>
+                            <span>Output: <strong class="text-white">¥2.00</strong> / M</span>
+                        </div>
+                    </div>
+
+                    <!-- 模型 2 -->
+                    <div class="glass-panel glass-glow-border tech-corner relative p-6 rounded-2xl flex flex-col justify-between min-h-[220px]">
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <div class="px-3 py-1 bg-blue-500/10 text-blue-400 border border-blue-500/25 rounded-md text-[10px] font-mono tracking-wider" id="model-tag-2">
+                                    CLASSIC
+                                </div>
+                                <i class="fa-solid fa-microchip text-indigo-400 text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-bold text-white mb-1">GPT-4o</h3>
+                                <p class="text-xs text-slate-400 line-clamp-2" id="model-desc-2">OpenAI flagship multimodal giant, bringing outstanding general knowledge and ultra-fast reaction times.</p>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center pt-4 border-t border-white/5 text-xs text-slate-400">
+                            <span>Input: <strong class="text-white">¥35.0</strong> / M</span>
+                            <span>Output: <strong class="text-white">¥105</strong> / M</span>
+                        </div>
+                    </div>
+
+                    <!-- 模型 3 -->
+                    <div class="glass-panel glass-glow-border tech-corner relative p-6 rounded-2xl flex flex-col justify-between min-h-[220px]">
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <div class="px-3 py-1 bg-purple-500/10 text-purple-400 border border-purple-500/25 rounded-md text-[10px] font-mono tracking-wider" id="model-tag-3">
+                                    LOGICAL
+                                </div>
+                                <i class="fa-solid fa-feather-pointed text-purple-400 text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-bold text-white mb-1">Claude 3.5 Sonnet</h3>
+                                <p class="text-xs text-slate-400 line-clamp-2" id="model-desc-3">Excellent tone of voice and outstanding programming skills, a prime model endpoint for sophisticated enterprise flows.</p>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center pt-4 border-t border-white/5 text-xs text-slate-400">
+                            <span>Input: <strong class="text-white">¥21.0</strong> / M</span>
+                            <span>Output: <strong class="text-white">¥105</strong> / M</span>
+                        </div>
+                    </div>
+
+                    <!-- 模型 4 -->
+                    <div class="glass-panel glass-glow-border tech-corner relative p-6 rounded-2xl flex flex-col justify-between min-h-[220px]">
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <div class="px-3 py-1 bg-yellow-500/10 text-yellow-400 border border-yellow-500/25 rounded-md text-[10px] font-mono tracking-wider" id="model-tag-4">
+                                    MULTIMODAL
+                                </div>
+                                <i class="fa-solid fa-cube text-yellow-400 text-lg"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-bold text-white mb-1">Gemini 1.5 Pro</h3>
+                                <p class="text-xs text-slate-400 line-clamp-2" id="model-desc-4">Millions of context window limits, supporting raw video audio parsing alongside classic text parameters.</p>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center pt-4 border-t border-white/5 text-xs text-slate-400">
+                            <span>Input: <strong class="text-white">¥9.00</strong> / M</span>
+                            <span>Output: <strong class="text-white">¥27.0</strong> / M</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 核心优势板块 (Core Advantages) -->
+            <section id="advantages" class="max-w-7xl mx-auto px-6 py-28 scroll-reveal">
+                <div class="text-center max-w-2xl mx-auto mb-20 space-y-3">
+                    <span class="text-xs font-bold text-blue-500 tracking-wider uppercase" id="adv-sub-text">Our Strengths</span>
+                    <h2 class="text-3xl md:text-5xl font-bold" id="adv-title-text">How We Empower You</h2>
+                    <p class="text-slate-400" id="adv-desc-text">Break through API fragments. Standardize multi-network AI calculations with high resilience and premium routing.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <!-- 优势 1 -->
+                    <div class="glass-panel p-8 rounded-2xl flex flex-col space-y-6 relative overflow-hidden group">
+                        <div class="absolute inset-0 bg-gradient-to-br from-blue-600/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                        <div class="w-14 h-14 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 text-2xl group-hover:border-blue-500/60 transition-colors">
+                            <i class="fa-solid fa-bolt"></i>
+                        </div>
+                        <h3 class="text-xl font-bold" id="adv-card-title-1">High Availability Architecture</h3>
+                        <p class="text-slate-400 text-sm leading-relaxed" id="adv-card-desc-1">Through geographically isolated server configurations, automatic fallback redirects request packets if underlying nodes encounter timeouts, ensuring 99.99% system uptime.</p>
+                    </div>
+
+                    <!-- 优势 2 -->
+                    <div class="glass-panel p-8 rounded-2xl flex flex-col space-y-6 relative overflow-hidden group">
+                        <div class="absolute inset-0 bg-gradient-to-br from-indigo-600/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                        <div class="w-14 h-14 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 text-2xl group-hover:border-indigo-500/60 transition-colors">
+                            <i class="fa-solid fa-scale-balanced"></i>
+                        </div>
+                        <h3 class="text-xl font-bold" id="adv-card-title-2">Revolutionary Cost Control</h3>
+                        <p class="text-slate-400 text-sm leading-relaxed" id="adv-card-desc-2">Smart packet scheduling automatically balances incoming payload weight to secure the cheapest available route pricing, driving down operational expenses by nearly 30%.</p>
+                    </div>
+
+                    <!-- 优势 3 -->
+                    <div class="glass-panel p-8 rounded-2xl flex flex-col space-y-6 relative overflow-hidden group">
+                        <div class="absolute inset-0 bg-gradient-to-br from-purple-600/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                        <div class="w-14 h-14 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 text-2xl group-hover:border-purple-500/60 transition-colors">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <h3 class="text-xl font-bold" id="adv-card-title-3">Zero-Log Privacy Guard</h3>
+                        <p class="text-slate-400 text-sm leading-relaxed" id="adv-card-desc-3">Operating inside completely encrypted SSL nodes, we hold no user prompt data. No long-term logs are cached, preserving your commercial logic and trade secrets intact.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. 付费计划模块 (Pricing Plans) -->
+            <section class="max-w-7xl mx-auto px-6 py-28 scroll-reveal mb-24">
+                <div class="text-center max-w-2xl mx-auto mb-20 space-y-3">
+                    <span class="text-xs font-bold text-blue-500 tracking-wider uppercase" id="price-sub-text">Flexible Pricing Plans</span>
+                    <h2 class="text-3xl md:text-5xl font-bold" id="price-title-text">Tailored Pricing Structures</h2>
+                    <p class="text-slate-400" id="price-desc-text">Support flexible Pay-as-you-go settings. Choose ideal solutions for both rapid individual testing and large enterprise instances.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <!-- 方案 1: 个人开发者 -->
+                    <div class="glass-panel p-8 rounded-3xl flex flex-col justify-between relative overflow-hidden border border-white/5 hover:border-white/20 transition-all duration-300">
+                        <div class="space-y-6">
+                            <div class="space-y-2">
+                                <h3 class="text-lg font-bold text-slate-300" id="p1-title">Personal Developer</h3>
+                                <div class="flex items-baseline space-x-1">
+                                    <span class="text-4xl font-extrabold text-white">¥0</span>
+                                    <span class="text-sm text-slate-400" id="p1-sub">/ Free Sign Up</span>
+                                </div>
+                                <p class="text-slate-400 text-xs" id="p1-desc">Perfect for evaluation and micro-service testing workflows.</p>
+                            </div>
+                            <hr class="border-white/5">
+                            <ul class="space-y-3.5 text-sm text-slate-300">
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p1-feat-1">Daily limits up to 10,000 requests</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p1-feat-2">Full access to standard API models</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p1-feat-3">Standard execution routing speed</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p1-feat-4">Standard community support forums</span></li>
+                            </ul>
+                        </div>
+                        <button onclick="switchPage('login')" class="mt-8 w-full py-3 bg-white/5 hover:bg-white/10 text-white font-medium rounded-xl border border-white/10 transition-all spring-ease" id="p1-btn">
+                            Begin Testing
+                        </button>
+                    </div>
+
+                    <!-- 方案 2: 团队版 (最受欢迎) -->
+                    <div class="glass-panel p-8 rounded-3xl flex flex-col justify-between relative overflow-hidden border border-blue-500/40 shadow-[0_0_30px_rgba(59,130,246,0.15)]">
+                        <!-- 标贴 -->
+                        <div class="absolute top-4 right-4 bg-blue-600 text-[10px] uppercase font-bold px-3 py-1 rounded-full text-white tracking-widest" id="p2-badge">
+                            POPULAR
+                        </div>
+                        <div class="space-y-6">
+                            <div class="space-y-2">
+                                <h3 class="text-lg font-bold text-blue-400" id="p2-title">Team & Enterprise</h3>
+                                <div class="flex items-baseline space-x-1">
+                                    <span class="text-4xl font-extrabold text-white">¥299</span>
+                                    <span class="text-sm text-slate-400" id="p2-sub">/ Month</span>
+                                </div>
+                                <p class="text-slate-400 text-xs" id="p2-desc">Built-in baseline usage balances with flexible overage adjustments.</p>
+                            </div>
+                            <hr class="border-white/5">
+                            <ul class="space-y-3.5 text-sm text-slate-300">
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p2-feat-1">Bundled with ¥350 raw quota per month</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p2-feat-2">Unbounded QPS peak limits</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p2-feat-3">Exclusive enterprise high throughput pipes</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p2-feat-4">Advanced analytics charts & key management</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p2-feat-5">24/7 Priority support SLA agreements</span></li>
+                            </ul>
+                        </div>
+                        <button onclick="switchPage('login')" class="mt-8 w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium rounded-xl shadow-lg shadow-blue-500/25 border border-blue-400/30 transition-all spring-ease" id="p2-btn">
+                            Subscribe Now
+                        </button>
+                    </div>
+
+                    <!-- 方案 3: 私有部署 -->
+                    <div class="glass-panel p-8 rounded-3xl flex flex-col justify-between relative overflow-hidden border border-white/5 hover:border-white/20 transition-all duration-300">
+                        <div class="space-y-6">
+                            <div class="space-y-2">
+                                <h3 class="text-lg font-bold text-slate-300" id="p3-title">On-Premise Private</h3>
+                                <div class="flex items-baseline space-x-1">
+                                    <span class="text-4xl font-extrabold text-white" id="p3-price-text">Custom</span>
+                                    <span class="text-sm text-slate-400" id="p3-sub">/ Dedicated Pricing</span>
+                                </div>
+                                <p class="text-slate-400 text-xs" id="p3-desc">Fully isolated enterprise routing gateways deployed behind your firewall.</p>
+                            </div>
+                            <hr class="border-white/5">
+                            <ul class="space-y-3.5 text-sm text-slate-300">
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p3-feat-1">Completely isolated local server instances</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p3-feat-2">Multi-cloud gateway balance controls</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p3-feat-3">Hardware-accelerated SSL decoding filters</span></li>
+                                <li class="flex items-center space-x-3"><i class="fa-solid fa-check text-blue-400 text-xs"></i> <span id="p3-feat-4">Assigned engineers for maintenance and audit</span></li>
+                            </ul>
+                        </div>
+                        <button onclick="contactEnterprise()" class="mt-8 w-full py-3 bg-white/5 hover:bg-white/10 text-white font-medium rounded-xl border border-white/10 transition-all spring-ease" id="p3-btn">
+                            Contact Experts
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- ==============================================
+             PAGE 2: 控制台页面 (Console Page) 
+             ============================================== -->
+        <main id="page-console" class="hidden flex-grow flex flex-col md:flex-row relative z-10">
+            <!-- 2.1 左侧折叠侧边栏 (Sidebar) -->
+            <aside id="console-sidebar" class="w-full md:w-64 border-r border-white/5 bg-[#0b0b14]/90 backdrop-blur-lg flex flex-col justify-between transition-all duration-300 select-none shrink-0">
+                <div class="p-4 space-y-6 overflow-y-auto max-h-[calc(100vh-140px)]">
+                    <!-- 收起展开按钮 (在PC可见) -->
+                    <div class="hidden md:flex justify-end">
+                        <button onclick="toggleSidebar()" class="text-slate-500 hover:text-white text-xs px-2 py-1 rounded border border-white/5 hover:bg-white/5 transition-colors">
+                            <i id="sidebar-toggle-icon" class="fa-solid fa-angles-left"></i>
+                        </button>
+                    </div>
+
+                    <!-- 1. 聊天 -->
+                    <div class="space-y-2">
+                        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-3 sidebar-title" id="side-cat-1">Real-time Interaction</div>
+                        <div class="space-y-1">
+                            <button onclick="showConsoleTab('playground')" id="tab-playground" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-wand-magic-sparkles text-blue-400"></i>
+                                <span class="sidebar-text" id="side-item-1">Playground</span>
+                            </button>
+                            <button onclick="showConsoleTab('chat')" id="tab-chat" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-regular fa-comments text-indigo-400"></i>
+                                <span class="sidebar-text" id="side-item-2">Chat Console</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. 控制台 -->
+                    <div class="space-y-2">
+                        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-3 sidebar-title" id="side-cat-2">Core Monitoring</div>
+                        <div class="space-y-1">
+                            <button onclick="showConsoleTab('dashboard')" id="tab-dashboard" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-chart-line text-blue-400"></i>
+                                <span class="sidebar-text" id="side-item-3">Dashboard</span>
+                            </button>
+                            <button onclick="showConsoleTab('token-management')" id="tab-token-management" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-key text-yellow-400"></i>
+                                <span class="sidebar-text" id="side-item-4">Key Management</span>
+                            </button>
+                            <button onclick="showConsoleTab('logs-use')" id="tab-logs-use" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-terminal text-emerald-400"></i>
+                                <span class="sidebar-text" id="side-item-5">Usage Logs</span>
+                            </button>
+                            <button onclick="showConsoleTab('logs-image')" id="tab-logs-image" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-image text-purple-400"></i>
+                                <span class="sidebar-text" id="side-item-6">Image Logs</span>
+                            </button>
+                            <button onclick="showConsoleTab('logs-task')" id="tab-logs-task" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-list-check text-cyan-400"></i>
+                                <span class="sidebar-text" id="side-item-7">Task Logs</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3. 个人中心 -->
+                    <div class="space-y-2">
+                        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-3 sidebar-title" id="side-cat-3">User Options</div>
+                        <div class="space-y-1">
+                            <button onclick="showConsoleTab('wallet')" id="tab-wallet" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-wallet text-amber-500"></i>
+                                <span class="sidebar-text" id="side-item-8">Wallet Management</span>
+                            </button>
+                            <button onclick="showConsoleTab('profile')" id="tab-profile" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-user-gear text-pink-400"></i>
+                                <span class="sidebar-text" id="side-item-9">Settings</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4. 管理员权限 -->
+                    <div class="space-y-2">
+                        <div class="text-[10px] font-bold text-red-500/80 uppercase tracking-widest px-3 sidebar-title" id="side-cat-4">Admin Controls</div>
+                        <div class="space-y-1">
+                            <button onclick="showConsoleTab('channel-management')" id="tab-channel-management" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-network-wired text-orange-400"></i>
+                                <span class="sidebar-text" id="side-item-10">Channels</span>
+                            </button>
+                            <button onclick="showConsoleTab('subscription-management')" id="tab-subscription-management" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-rectangle-list text-rose-400"></i>
+                                <span class="sidebar-text" id="side-item-11">Subscriptions</span>
+                            </button>
+                            <button onclick="showConsoleTab('model-management')" id="tab-model-management" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-cube text-blue-400"></i>
+                                <span class="sidebar-text" id="side-item-12">Models</span>
+                            </button>
+                            <button onclick="showConsoleTab('model-deploy')" id="tab-model-deploy" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-cloud-arrow-up text-violet-400"></i>
+                                <span class="sidebar-text" id="side-item-13">Deployments</span>
+                            </button>
+                            <button onclick="showConsoleTab('redeem-codes')" id="tab-redeem-codes" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-ticket text-amber-400"></i>
+                                <span class="sidebar-text" id="side-item-14">Redeem Codes</span>
+                            </button>
+                            <button onclick="showConsoleTab('user-management')" id="tab-user-management" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-users text-teal-400"></i>
+                                <span class="sidebar-text" id="side-item-15">Users</span>
+                            </button>
+                            <button onclick="showConsoleTab('system-settings')" id="tab-system-settings" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 transition-all spring-ease text-left">
+                                <i class="fa-solid fa-sliders text-lime-400"></i>
+                                <span class="sidebar-text" id="side-item-16">Global Settings</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 侧边栏底部：当前账户精简信息 -->
+                <div class="p-4 border-t border-white/5 flex items-center justify-between">
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 flex-shrink-0">
+                            <i class="fa-solid fa-circle-user"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-white truncate" id="side-username">Guest Dev</p>
+                            <p class="text-[10px] text-slate-400">ID: 8092-3498</p>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 2.2 右侧功能显示区 (Main Viewports) -->
+            <section id="console-viewport" class="flex-grow p-6 md:p-8 space-y-8 overflow-y-auto max-h-[calc(100vh-80px)]">
+
+                <!-- 1. 操练场 (Playground) -->
+                <div id="panel-playground" class="space-y-6 hidden-panel">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div>
+                            <h2 class="text-2xl font-bold" id="play-title">Playground</h2>
+                            <p class="text-sm text-slate-400" id="play-desc">Configure API parameters dynamically. Real-time evaluation of prompt and execution parameters.</p>
+                        </div>
+                        <!-- 右侧预选菜单 -->
+                        <div class="flex items-center space-x-3">
+                            <select id="playground-model-select" class="bg-black border border-white/10 rounded-lg px-4 py-2.5 text-sm font-medium text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                <option value="deepseek-r1">DeepSeek-R1 (Reasoning)</option>
+                                <option value="gpt-4o">OpenAI GPT-4o</option>
+                                <option value="claude-3-5">Claude 3.5 Sonnet</option>
+                                <option value="gemini-2-5">Gemini 2.5 Flash</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                        <!-- 左 3: 系统及提示交互区 -->
+                        <div class="lg:col-span-3 space-y-6 flex flex-col">
+                            <!-- System Prompt 设定 -->
+                            <div class="glass-panel p-5 rounded-2xl space-y-3">
+                                <label class="text-xs font-semibold text-blue-400 uppercase tracking-widest" id="play-sys-label">System Prompt</label>
+                                <textarea id="playground-system" rows="2" class="w-full bg-black/40 border border-white/5 focus:border-blue-500/50 rounded-xl p-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all" placeholder="e.g. You are an expert cloud architect with 20 years of experience. Be humorous and provide perfect script structures."></textarea>
+                            </div>
+
+                            <!-- 互动气泡区 -->
+                            <div id="playground-chat-history" class="glass-panel p-6 rounded-2xl flex-grow min-h-[350px] max-h-[500px] overflow-y-auto space-y-4">
+                                <!-- 系统内置欢迎语句 -->
+                                <div class="flex items-start space-x-3">
+                                    <div class="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0"><i class="fa-solid fa-robot"></i></div>
+                                    <div class="p-4 bg-white/5 border border-white/5 rounded-2xl rounded-tl-none text-sm leading-relaxed max-w-[80%]" id="play-welcome-msg">
+                                        Hello! I am the playground testing agent. Configure parameter sliders on the right and type any query below to evaluate model capabilities.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 输入卡片 -->
+                            <div class="glass-panel p-4 rounded-2xl flex items-center space-x-3">
+                                <input id="playground-user-input" type="text" class="flex-grow bg-black/40 border border-white/5 focus:border-blue-500/50 rounded-xl px-4 py-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all" placeholder="Ask anything to test unified endpoint capabilities..." onkeypress="handlePlaygroundKeyPress(event)">
+                                <button onclick="sendPlaygroundMessage()" class="px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-all flex items-center space-x-2 shrink-0 spring-ease">
+                                    <span id="play-send-btn">Send Test</span>
+                                    <i class="fa-solid fa-paper-plane text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 右 1: API 参数调节滑块 -->
+                        <div class="space-y-6">
+                            <div class="glass-panel p-6 rounded-2xl space-y-6">
+                                <h3 class="text-sm font-bold text-white border-b border-white/5 pb-3 flex items-center space-x-2">
+                                    <i class="fa-solid fa-sliders text-blue-400"></i>
+                                    <span id="play-tuning-title">Model Tuning</span>
+                                </h3>
+
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-slate-400">Temperature</span>
+                                        <span id="temp-val" class="font-mono text-blue-400">0.7</span>
+                                    </div>
+                                    <input id="slider-temp" type="range" min="0" max="2" step="0.1" value="0.7" oninput="updateParamValue('temp')" class="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                                    <p class="text-[10px] text-slate-500" id="play-temp-desc">Higher values increase creative chaos and randomness.</p>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-slate-400">Max Tokens</span>
+                                        <span id="tokens-val" class="font-mono text-blue-400">4096</span>
+                                    </div>
+                                    <input id="slider-tokens" type="range" min="256" max="8192" step="256" value="4096" oninput="updateParamValue('tokens')" class="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                                    <p class="text-[10px] text-slate-500" id="play-tokens-desc">Maximum output length permitted for single generations.</p>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-slate-400">Top-P</span>
+                                        <span id="topp-val" class="font-mono text-blue-400">0.9</span>
+                                    </div>
+                                    <input id="slider-topp" type="range" min="0" max="1" step="0.05" value="0.9" oninput="updateParamValue('topp')" class="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 聊天控制台 (Chat Console) -->
+                <div id="panel-chat" class="space-y-6 hidden-panel">
+                    <div class="glass-panel p-12 rounded-3xl text-center space-y-4 max-w-2xl mx-auto my-12">
+                        <div class="w-16 h-16 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl flex items-center justify-center text-indigo-400 text-2xl mx-auto"><i class="fa-regular fa-comments"></i></div>
+                        <h3 class="text-xl font-bold" id="chat-feat-title">Multi-Seat Collaboration Console</h3>
+                        <p class="text-slate-400 text-sm" id="chat-feat-desc">Empower collaborative chat features for your organization. Aggregate chat structures and audit token logs on specific conversations. This asset is currently in grey-tier Canary test.</p>
+                        <div class="pt-4">
+                            <button onclick="switchPage('home')" class="px-6 py-2.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 rounded-lg border border-indigo-500/20 text-xs font-semibold transition-all spring-ease" id="chat-apply-btn">
+                                Request Pilot Testing Invite
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 数据看板 (Dashboard) -->
+                <div id="panel-dashboard" class="space-y-6 hidden-panel">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-2xl font-bold" id="dash-title">Dashboard</h2>
+                            <p class="text-sm text-slate-400" id="dash-desc">Live auditing of active API cost parameters and gateway node health inside this billing cycle.</p>
+                        </div>
+                        <div class="text-xs bg-blue-500/10 border border-blue-500/20 rounded-md px-3 py-1.5 text-blue-400 font-mono" id="dash-live-text">
+                            Updated 1m ago
+                        </div>
+                    </div>
+
+                    <!-- 首层: 指标卡 -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div class="glass-panel p-6 rounded-2xl border-l-4 border-l-blue-500 relative">
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest" id="card-label-1">Today's Expense</p>
+                            <p class="text-3xl font-extrabold text-white mt-2">¥ 124.89</p>
+                            <p class="text-xs text-green-400 mt-2 flex items-center space-x-1">
+                                <i class="fa-solid fa-circle-chevron-down"></i>
+                                <span id="card-change-1">12% less than yesterday</span>
+                            </p>
+                        </div>
+
+                        <div class="glass-panel p-6 rounded-2xl border-l-4 border-l-purple-500 relative">
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest" id="card-label-2">Total Tokens Used</p>
+                            <p class="text-3xl font-extrabold text-white mt-2">1,549,028</p>
+                            <p class="text-xs text-slate-400 mt-2" id="card-desc-2">Input: 1.1M / Output: 0.44M</p>
+                        </div>
+
+                        <div class="glass-panel p-6 rounded-2xl border-l-4 border-l-emerald-500 relative">
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest" id="card-label-3">Available Quota</p>
+                            <p class="text-3xl font-extrabold text-white mt-2">¥ 3,450.00</p>
+                            <p class="text-xs text-blue-400 mt-2 cursor-pointer hover:underline" onclick="showConsoleTab('wallet')" id="card-action-3">Recharge Now &rarr;</p>
+                        </div>
+
+                        <div class="glass-panel p-6 rounded-2xl border-l-4 border-l-amber-500 relative">
+                            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest" id="card-label-4">API Success Rate</p>
+                            <p class="text-3xl font-extrabold text-white mt-2">99.98 %</p>
+                            <p class="text-xs text-emerald-400 mt-2" id="card-desc-4">Only 2 timeout re-routes</p>
+                        </div>
+                    </div>
+
+                    <!-- 图表区域 -->
+                    <div class="glass-panel p-6 rounded-3xl space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-bold text-white" id="dash-chart-title">Weekly API Requests (Mon - Sun)</h3>
+                            <span class="text-xs text-slate-500" id="dash-chart-unit">Unit: 10k requests / day</span>
+                        </div>
+                        <!-- 高级 CSS 模拟柱状图图表 -->
+                        <div class="h-64 flex items-end justify-between pt-8 px-4 gap-4">
+                            <div class="flex flex-col items-center flex-grow group">
+                                <div class="w-full bg-blue-500/10 border border-blue-500/20 group-hover:bg-blue-500/40 group-hover:border-blue-500/60 rounded-t-lg transition-all" style="height: 40%"></div>
+                                <span class="text-xs text-slate-400 mt-3" id="day-1">Mon</span>
+                            </div>
+                            <div class="flex flex-col items-center flex-grow group">
+                                <div class="w-full bg-blue-500/10 border border-blue-500/20 group-hover:bg-blue-500/40 group-hover:border-blue-500/60 rounded-t-lg transition-all" style="height: 55%"></div>
+                                <span class="text-xs text-slate-400 mt-3" id="day-2">Tue</span>
+                            </div>
+                            <div class="flex flex-col items-center flex-grow group">
+                                <div class="w-full bg-blue-500/10 border border-blue-500/20 group-hover:bg-blue-500/40 group-hover:border-blue-500/60 rounded-t-lg transition-all" style="height: 75%"></div>
+                                <span class="text-xs text-slate-400 mt-3" id="day-3">Wed</span>
+                            </div>
+                            <div class="flex flex-col items-center flex-grow group">
+                                <div class="w-full bg-blue-500/20 border border-blue-500/40 group-hover:bg-blue-500/50 group-hover:border-blue-500/80 rounded-t-lg transition-all relative" style="height: 90%">
+                                    <div class="absolute top-[-25px] left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[9px] px-1.5 py-0.5 rounded shadow whitespace-nowrap" id="dash-peak-text">Peak: 18k</div>
+                                </div>
+                                <span class="text-xs text-slate-300 mt-3 font-semibold" id="day-4">Thu (Today)</span>
+                            </div>
+                            <div class="flex flex-col items-center flex-grow group">
+                                <div class="w-full bg-white/5 border border-white/5 group-hover:bg-white/10 rounded-t-lg transition-all" style="height: 60%"></div>
+                                <span class="text-xs text-slate-500 mt-3" id="day-5">Fri</span>
+                            </div>
+                            <div class="flex flex-col items-center flex-grow group">
+                                <div class="w-full bg-white/5 border border-white/5 group-hover:bg-white/10 rounded-t-lg transition-all" style="height: 35%"></div>
+                                <span class="text-xs text-slate-500 mt-3" id="day-6">Sat</span>
+                            </div>
+                            <div class="flex flex-col items-center flex-grow group">
+                                <div class="w-full bg-white/5 border border-white/5 group-hover:bg-white/10 rounded-t-lg transition-all" style="height: 45%"></div>
+                                <span class="text-xs text-slate-500 mt-3" id="day-7">Sun</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. 令牌管理 (Token Management) -->
+                <div id="panel-token-management" class="space-y-6 hidden-panel">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-2xl font-bold" id="tok-m-title">Token Keys</h2>
+                            <p class="text-sm text-slate-400" id="tok-m-desc">Your secret API key credentials are used to authorize calls. Keep them secured.</p>
+                        </div>
+                        <button onclick="openCreateTokenModal()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl flex items-center space-x-2 shadow-lg shadow-blue-500/20 spring-ease">
+                            <i class="fa-solid fa-plus text-xs"></i>
+                            <span id="tok-m-create-btn">Create New Key</span>
+                        </button>
+                    </div>
+
+                    <!-- 令牌列表 Table -->
+                    <div class="glass-panel rounded-2xl overflow-hidden border border-white/5">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-white/5 bg-white/5 text-slate-400 text-xs tracking-wider uppercase">
+                                    <th class="p-4" id="table-col-1">Name</th>
+                                    <th class="p-4" id="table-col-2">Secret Key (Token Value)</th>
+                                    <th class="p-4" id="table-col-3">Allowed QPS</th>
+                                    <th class="p-4" id="table-col-4">Consumed (Tokens)</th>
+                                    <th class="p-4" id="table-col-5">Created At</th>
+                                    <th class="p-4 text-right" id="table-col-6">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="token-table-body" class="divide-y divide-white/5 text-sm">
+                                <!-- 动态填入令牌 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 5. 使用日志 (Usage Logs) -->
+                <div id="panel-logs-use" class="space-y-6 hidden-panel">
+                    <div>
+                        <h2 class="text-2xl font-bold" id="logs-use-title">API Usage Logs</h2>
+                        <p class="text-sm text-slate-400" id="logs-use-desc">Track granular executions, input/output tokens weight and server latency parameters.</p>
+                    </div>
+
+                    <div class="glass-panel rounded-2xl overflow-hidden border border-white/5">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-white/5 bg-white/5 text-slate-400 text-xs uppercase">
+                                    <th class="p-4" id="th-1">Timestamp</th>
+                                    <th class="p-4" id="th-2">Model Endpoint</th>
+                                    <th class="p-4" id="th-3">Client IP</th>
+                                    <th class="p-4" id="th-4">Input/Output Tokens</th>
+                                    <th class="p-4" id="th-5">Compute Delay</th>
+                                    <th class="p-4" id="th-6">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5 text-sm text-slate-300">
+                                <tr>
+                                    <td class="p-4 font-mono text-xs">05-26 19:42:01</td>
+                                    <td class="p-4 font-semibold text-white">deepseek-r1</td>
+                                    <td class="p-4 text-xs">120.244.20.103</td>
+                                    <td class="p-4 font-mono text-xs text-blue-400">1,245 / 842</td>
+                                    <td class="p-4 text-xs">1,820 ms</td>
+                                    <td class="p-4"><span class="px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded text-xs">SUCCESS</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="p-4 font-mono text-xs">05-26 19:35:14</td>
+                                    <td class="p-4 font-semibold text-white">gpt-4o</td>
+                                    <td class="p-4 text-xs">120.244.20.103</td>
+                                    <td class="p-4 font-mono text-xs text-blue-400">4,120 / 12,050</td>
+                                    <td class="p-4 text-xs">4,520 ms</td>
+                                    <td class="p-4"><span class="px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded text-xs">SUCCESS</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="p-4 font-mono text-xs">05-26 18:12:44</td>
+                                    <td class="p-4 font-semibold text-white">claude-3-5-sonnet</td>
+                                    <td class="p-4 text-xs">120.244.20.103</td>
+                                    <td class="p-4 font-mono text-xs text-blue-400">302 / 512</td>
+                                    <td class="p-4 text-xs">850 ms</td>
+                                    <td class="p-4"><span class="px-2 py-0.5 bg-red-500/10 text-red-400 border border-red-500/20 rounded text-xs">TIMEOUT</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 6. 绘图日志 (Image Logs) -->
+                <div id="panel-logs-image" class="space-y-6 hidden-panel">
+                    <div>
+                        <h2 class="text-2xl font-bold" id="logs-img-title">Drawing/Image Generation Logs</h2>
+                        <p class="text-sm text-slate-400" id="logs-img-desc">Browse Midjourney, DALL-E and Stable Diffusion raw images and generations history.</p>
+                    </div>
+                    <div class="glass-panel p-12 rounded-3xl text-center space-y-4 max-w-lg mx-auto">
+                        <i class="fa-solid fa-image text-3xl text-purple-400 animate-pulse"></i>
+                        <h3 class="text-lg font-bold" id="logs-img-empty-title">No multimedia records cached</h3>
+                        <p class="text-slate-400 text-xs" id="logs-img-empty-desc">You have not requested images from DALL-E or Midjourney models in the last 30 days.</p>
+                    </div>
+                </div>
+
+                <!-- 7. 任务日志 (Task Logs) -->
+                <div id="panel-logs-task" class="space-y-6 hidden-panel">
+                    <div>
+                        <h2 class="text-2xl font-bold" id="logs-task-title">Asynchronous Task Schedules</h2>
+                        <p class="text-sm text-slate-400" id="logs-task-desc">Audit long-running computations like custom LLM fine-tuning or Sora video jobs.</p>
+                    </div>
+                    <div class="glass-panel rounded-2xl p-6 border border-white/5 flex justify-between items-center">
+                        <div class="space-y-1">
+                            <h4 class="font-bold text-white text-sm" id="logs-task-card-title">Model Fine-Tuning Task ID: FT-8021-9</h4>
+                            <p class="text-xs text-slate-400" id="logs-task-card-desc">Source: GPT-4o-mini | Status: Processing</p>
+                        </div>
+                        <div class="text-xs text-blue-400 font-mono">100% Uploaded</div>
+                    </div>
+                </div>
+
+                <!-- 8. 钱包管理 (Wallet) -->
+                <div id="panel-wallet" class="space-y-6 hidden-panel">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div>
+                            <h2 class="text-2xl font-bold" id="wallet-title">Wallet & Billing</h2>
+                            <p class="text-sm text-slate-400" id="wallet-desc">Track current deposit limits, billing parameters and adjust credit limits.</p>
+                        </div>
+                        <button onclick="openRechargeModal()" class="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold rounded-xl flex items-center space-x-2 shadow-lg shadow-blue-500/20 spring-ease">
+                            <i class="fa-solid fa-coins"></i>
+                            <span id="wallet-btn-text">Add balance credit</span>
+                        </button>
+                    </div>
+
+                    <!-- 钱包卡片 -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="glass-panel p-6 rounded-2xl bg-gradient-to-br from-blue-950/20 to-black relative overflow-hidden">
+                            <div class="absolute right-4 bottom-4 text-blue-500/10 text-6xl font-extrabold font-mono">CNY</div>
+                            <p class="text-xs text-slate-400" id="wallet-c1-title">Available Cash Quota</p>
+                            <p class="text-3xl font-extrabold text-white mt-2">¥ 3,450.00</p>
+                            <div class="mt-4 flex items-center space-x-2 text-[10px] text-blue-400 bg-blue-500/10 border border-blue-500/20 rounded-md px-2 py-1 w-fit">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span id="wallet-c1-badge">Healthy account limits</span>
+                            </div>
+                        </div>
+
+                        <div class="glass-panel p-6 rounded-2xl relative overflow-hidden">
+                            <p class="text-xs text-slate-400" id="wallet-c2-title">Overage Balance (Owed)</p>
+                            <p class="text-3xl font-extrabold text-white mt-2">¥ 12.04</p>
+                            <p class="text-xs text-slate-400 mt-2" id="wallet-c2-desc">Billing cycle: 05-01 to Today</p>
+                        </div>
+
+                        <div class="glass-panel p-6 rounded-2xl relative overflow-hidden">
+                            <p class="text-xs text-slate-400" id="wallet-c3-title">Enterprise Discount Rate</p>
+                            <p class="text-3xl font-extrabold text-indigo-400 mt-2">9.2% Off</p>
+                            <p class="text-xs text-slate-400 mt-2" id="wallet-c3-desc">Group tier: V2 Team Developer</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 9. 个人设置 (Profile Settings) -->
+                <div id="panel-profile" class="space-y-6 hidden-panel">
+                    <div>
+                        <h2 class="text-2xl font-bold" id="profile-title">Profile Settings</h2>
+                        <p class="text-sm text-slate-400" id="profile-desc">Update user metadata, security keys and communication triggers.</p>
+                    </div>
+                    <!-- 表单 -->
+                    <div class="glass-panel p-6 rounded-2xl max-w-xl space-y-6">
+                        <div class="space-y-2">
+                            <label class="text-xs font-semibold text-slate-400" id="profile-f1-label">Registered E-mail / Username</label>
+                            <input type="text" disabled value="guest_developer@zhiqi.com" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-slate-400 cursor-not-allowed">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-xs font-semibold text-slate-300" id="profile-f2-label">Contact Number</label>
+                            <input type="text" value="+86 138-0000-0000" class="w-full bg-black/40 border border-white/5 focus:border-blue-500/50 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none">
+                        </div>
+                        <div class="flex justify-end pt-4">
+                            <button onclick="saveProfile()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-lg shadow transition-all spring-ease" id="profile-btn-save">
+                                Save Profile
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 管理员面板 -->
+                <!-- 渠道管理 -->
+                <div id="panel-channel-management" class="space-y-6 hidden-panel">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-2xl font-bold" id="adm-c-title">Channels</h2>
+                        <span class="text-xs text-slate-400" id="adm-c-badge">42 active channels balanced globally</span>
+                    </div>
+                    <div class="glass-panel p-6 rounded-2xl space-y-4">
+                        <div class="flex justify-between items-center p-4 bg-white/5 rounded-xl border border-white/5">
+                            <div class="flex items-center space-x-3">
+                                <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span class="font-bold text-white text-sm">OpenAI Official Gateway [01]</span>
+                            </div>
+                            <div class="text-xs text-slate-400 font-mono">Weight: 10 | Latency: 142ms</div>
+                        </div>
+                        <div class="flex justify-between items-center p-4 bg-white/5 rounded-xl border border-white/5">
+                            <div class="flex items-center space-x-3">
+                                <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span class="font-bold text-white text-sm">DeepSeek Official Direct Line [02]</span>
+                            </div>
+                            <div class="text-xs text-slate-400 font-mono">Weight: 100 | Latency: 89ms</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 订阅管理 -->
+                <div id="panel-subscription-management" class="space-y-6 hidden-panel">
+                    <h2 class="text-2xl font-bold" id="adm-s-title">Global Subscriptions</h2>
+                    <div class="glass-panel p-6 rounded-2xl text-slate-400 text-sm" id="adm-s-desc">
+                        No exclusive subscription rules assigned to current administrator.
+                    </div>
+                </div>
+
+                <!-- 模型管理 -->
+                <div id="panel-model-management" class="space-y-6 hidden-panel">
+                    <h2 class="text-2xl font-bold" id="adm-m-title">Models Directory</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="glass-panel p-5 rounded-xl flex justify-between items-center">
+                            <div>
+                                <h4 class="font-bold text-white">deepseek-reasoning (R1)</h4>
+                                <p class="text-xs text-slate-400" id="adm-m-c1-desc">Pipes: 6 | Max QPS: 200</p>
+                            </div>
+                            <span class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-md text-xs font-mono" id="adm-m-c1-badge">Operational</span>
+                        </div>
+                        <div class="glass-panel p-5 rounded-xl flex justify-between items-center">
+                            <div>
+                                <h4 class="font-bold text-white">gpt-4o-2024-11-20</h4>
+                                <p class="text-xs text-slate-400" id="adm-m-c2-desc">Pipes: 4 | Max QPS: 150</p>
+                            </div>
+                            <span class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-md text-xs font-mono" id="adm-m-c2-badge">Operational</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 模型部署 -->
+                <div id="panel-model-deploy" class="space-y-6 hidden-panel">
+                    <h2 class="text-2xl font-bold" id="adm-d-title">Model Deployments</h2>
+                    <div class="glass-panel p-6 rounded-2xl text-center space-y-2">
+                        <p class="text-sm text-slate-400" id="adm-d-desc">Spin up local servers or allocate H20, L40s GPU resources to generate customized web endpoint pipes.</p>
+                    </div>
+                </div>
+
+                <!-- 兑换码管理 -->
+                <div id="panel-redeem-codes" class="space-y-6 hidden-panel">
+                    <h2 class="text-2xl font-bold" id="adm-r-title">Redeem Code Management</h2>
+                    <div class="glass-panel p-6 rounded-2xl text-slate-400 text-sm" id="adm-r-desc">
+                        Deploy batch generation, export and validate redeem codes for standard credit promotions.
+                    </div>
+                </div>
+
+                <!-- 用户管理 -->
+                <div id="panel-user-management" class="space-y-6 hidden-panel">
+                    <h2 class="text-2xl font-bold" id="adm-u-title">Users List</h2>
+                    <div class="glass-panel p-6 rounded-2xl text-slate-400 text-sm" id="adm-u-desc">
+                        Audit active accounts, last-seen IP logs, and apply billing bans or priority quota overrides.
+                    </div>
+                </div>
+
+                <!-- 系统设置 -->
+                <div id="panel-system-settings" class="space-y-6 hidden-panel">
+                    <h2 class="text-2xl font-bold" id="adm-g-title">Global Configurations</h2>
+                    <div class="glass-panel p-6 rounded-2xl text-slate-400 text-sm" id="adm-g-desc">
+                        Fine-tune properties like gateway name, announcement banner details, token conversion multipliers and safety checks.
+                    </div>
+                </div>
+
+            </section>
+        </main>
+
+        <!-- ==============================================
+             PAGE 3: 登录页面 (Login Page) —— 完美还原参考图
+             ============================================== -->
+        <main id="page-login" class="hidden flex-grow flex items-center justify-center py-20 px-6 relative z-10">
+            <!-- 返回首页微型按钮 -->
+            <button onclick="switchPage('home')" class="absolute top-8 left-8 flex items-center space-x-2 text-slate-400 hover:text-white transition-all text-xs font-semibold px-4 py-2 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 spring-ease">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span id="back-home-text-1">Back to Home</span>
+            </button>
+
+            <!-- 登录专属语言微切换按键 -->
+            <button onclick="toggleLanguage()" class="absolute top-8 right-8 w-10 h-10 flex items-center justify-center rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 spring-ease text-slate-400 hover:text-white">
+                <i class="fa-solid fa-globe"></i>
+            </button>
+
+            <div class="max-w-md w-full glass-panel tech-corner relative rounded-3xl p-8 md:p-10 space-y-8 shadow-[0_0_50px_rgba(59,130,246,0.15)] glass-glow-border">
+                <div class="text-center space-y-2">
+                    <!-- Logo 重绘 -->
+                    <div class="w-12 h-12 bg-blue-500/10 border border-blue-500/30 rounded-2xl flex items-center justify-center text-blue-400 text-xl mx-auto shadow-[0_0_20px_rgba(59,130,246,0.2)]">
+                        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                        </svg>
+                    </div>
+                    <h2 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-blue-400" id="login-pg-title">Sign In to ZhiQi</h2>
+                    <p class="text-xs text-slate-400" id="login-pg-subtitle">Access your next-generation unified API gateway</p>
+                </div>
+
+                <!-- 登录表单 -->
+                <form onsubmit="handleLoginSubmit(event)" class="space-y-5">
+                    <!-- 邮箱/账号 -->
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400" id="login-pg-email-lbl">Email Address</label>
+                        <div class="relative">
+                            <i class="fa-regular fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input id="login-email-input" type="email" required placeholder="name@company.com" class="w-full bg-black/60 border border-white/5 focus:border-blue-500/50 rounded-xl pl-11 pr-4 py-3 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500/30 transition-all placeholder:text-slate-600">
+                        </div>
+                    </div>
+
+                    <!-- 密码 -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label class="text-xs font-semibold text-slate-400" id="login-pg-pass-lbl">Password</label>
+                            <a href="#" onclick="showToast(state.language === 'en' ? 'Sandbox demo: password bypass enabled!' : '访客体验模式已启用，免密码直达！', 'info')" class="text-xs text-blue-400 hover:text-blue-300 transition-colors" id="login-pg-forgot">Forgot password?</a>
+                        </div>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input id="login-password-input" type="password" required placeholder="••••••••" class="w-full bg-black/60 border border-white/5 focus:border-blue-500/50 rounded-xl pl-11 pr-11 py-3 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500/30 transition-all placeholder:text-slate-600">
+                            <button type="button" onclick="togglePasswordVisibility('login-password-input', 'login-pass-eye')" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors">
+                                <i id="login-pass-eye" class="fa-regular fa-eye-slash"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 选项：记住密码 -->
+                    <div class="flex items-center justify-between pt-1">
+                        <label class="flex items-center space-x-2 text-xs text-slate-400 cursor-pointer select-none">
+                            <input type="checkbox" class="w-4 h-4 rounded bg-black/60 border border-white/10 focus:ring-0 checked:bg-blue-600 focus:outline-none accent-blue-600">
+                            <span id="login-pg-remember">Remember this machine</span>
+                        </label>
+                    </div>
+
+                    <!-- 流光提交按钮 -->
+                    <div class="glowing-btn-container w-full shadow-[0_0_25px_rgba(59,130,246,0.2)] mt-2">
+                        <button type="submit" class="w-full py-3.5 bg-black/90 hover:bg-white/[0.03] text-white font-semibold rounded-[12px] flex items-center justify-center space-x-2.5 transition-colors">
+                            <span id="login-pg-btn-txt">Authorize & Sign In</span>
+                            <i class="fa-solid fa-arrow-right-to-bracket text-xs text-blue-400"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- 第三方快捷登入 (拟物单色按钮，极高冷淡质感) -->
+                <div class="space-y-4">
+                    <div class="relative flex items-center justify-center">
+                        <div class="absolute inset-0 border-t border-white/5"></div>
+                        <span class="relative px-3 text-[10px] text-slate-500 uppercase tracking-widest bg-[#040407]" id="login-pg-or">Or sign in with</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <button onclick="handleSSOLogin('GitHub')" class="py-2.5 bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 rounded-xl flex items-center justify-center text-slate-300 hover:text-white text-sm transition-all spring-ease">
+                            <i class="fa-brands fa-github mr-2"></i>GitHub
+                        </button>
+                        <button onclick="handleSSOLogin('Google')" class="py-2.5 bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 rounded-xl flex items-center justify-center text-slate-300 hover:text-white text-sm transition-all spring-ease">
+                            <i class="fa-brands fa-google mr-2"></i>Google
+                        </button>
+                        <button onclick="handleSSOLogin('Discord')" class="py-2.5 bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 rounded-xl flex items-center justify-center text-slate-300 hover:text-white text-sm transition-all spring-ease">
+                            <i class="fa-brands fa-discord mr-2"></i>Discord
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 去注册切换 -->
+                <p class="text-center text-xs text-slate-400 pt-2">
+                    <span id="login-pg-no-acc">Don't have an account?</span>
+                    <a href="#" onclick="switchPage('register')" class="text-blue-400 hover:text-blue-300 font-semibold underline underline-offset-4 ml-1" id="login-pg-signup-link">Sign Up</a>
+                </p>
+            </div>
+        </main>
+
+        <!-- ==============================================
+             PAGE 4: 注册页面 (Register Page) —— 完美还原参考图
+             ============================================== -->
+        <main id="page-register" class="hidden flex-grow flex items-center justify-center py-20 px-6 relative z-10">
+            <!-- 返回首页微型按钮 -->
+            <button onclick="switchPage('home')" class="absolute top-8 left-8 flex items-center space-x-2 text-slate-400 hover:text-white transition-all text-xs font-semibold px-4 py-2 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 spring-ease">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span id="back-home-text-2">Back to Home</span>
+            </button>
+
+            <!-- 注册专属语言微切换按键 -->
+            <button onclick="toggleLanguage()" class="absolute top-8 right-8 w-10 h-10 flex items-center justify-center rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 spring-ease text-slate-400 hover:text-white">
+                <i class="fa-solid fa-globe"></i>
+            </button>
+
+            <div class="max-w-md w-full glass-panel tech-corner relative rounded-3xl p-8 md:p-10 space-y-8 shadow-[0_0_50px_rgba(139,92,246,0.1)] glass-glow-border">
+                <div class="text-center space-y-2">
+                    <!-- Logo 重绘 -->
+                    <div class="w-12 h-12 bg-purple-500/10 border border-purple-500/30 rounded-2xl flex items-center justify-center text-purple-400 text-xl mx-auto shadow-[0_0_20px_rgba(139,92,246,0.2)]">
+                        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                        </svg>
+                    </div>
+                    <h2 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-purple-400" id="reg-pg-title">Create Account</h2>
+                    <p class="text-xs text-slate-400" id="reg-pg-subtitle">Start your ultimate AI orchestration with ZhiQi</p>
+                </div>
+
+                <!-- 注册表单 -->
+                <form onsubmit="handleRegisterSubmit(event)" class="space-y-4">
+                    <!-- 用户名 -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-semibold text-slate-400" id="reg-pg-user-lbl">Username</label>
+                        <div class="relative">
+                            <i class="fa-regular fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input id="reg-username-input" type="text" required placeholder="ZhiQi Developer" class="w-full bg-black/60 border border-white/5 focus:border-purple-500/50 rounded-xl pl-11 pr-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500/30 transition-all placeholder:text-slate-600">
+                        </div>
+                    </div>
+
+                    <!-- 公司名称 -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-semibold text-slate-400" id="reg-pg-company-lbl">Company Name</label>
+                        <div class="relative">
+                            <i class="fa-regular fa-building absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input id="reg-company-input" type="text" required placeholder="ZhiQi AI Corp" class="w-full bg-black/60 border border-white/5 focus:border-purple-500/50 rounded-xl pl-11 pr-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500/30 transition-all placeholder:text-slate-600">
+                        </div>
+                    </div>
+
+                    <!-- 手机号 -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-semibold text-slate-400" id="reg-pg-phone-lbl">Phone Number</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-mobile-screen-button absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input id="reg-phone-input" type="tel" required placeholder="+86 138-0000-0000" class="w-full bg-black/60 border border-white/5 focus:border-purple-500/50 rounded-xl pl-11 pr-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500/30 transition-all placeholder:text-slate-600">
+                        </div>
+                    </div>
+
+                    <!-- 短信验证码 -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-semibold text-slate-400" id="reg-pg-code-lbl">SMS Verification Code</label>
+                        <div class="relative flex items-center">
+                            <i class="fa-solid fa-key absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input id="reg-code-input" type="text" required placeholder="6-digit code" class="w-full bg-black/60 border border-white/5 focus:border-purple-500/50 rounded-xl pl-11 pr-32 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500/30 transition-all placeholder:text-slate-600">
+                            <button type="button" onclick="sendMockSMSCode()" id="reg-pg-sms-btn" class="absolute right-2 px-3 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/20 rounded-lg text-xs transition-all spring-ease">Get Code</button>
+                        </div>
+                    </div>
+
+                    <!-- 密码 -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-semibold text-slate-400" id="reg-pg-pass-lbl">Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input id="reg-password-input" type="password" required placeholder="••••••••" class="w-full bg-black/60 border border-white/5 focus:border-purple-500/50 rounded-xl pl-11 pr-11 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500/30 transition-all placeholder:text-slate-600">
+                            <button type="button" onclick="togglePasswordVisibility('reg-password-input', 'reg-pass-eye')" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors">
+                                <i id="reg-pass-eye" class="fa-regular fa-eye-slash"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 确认密码 -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-semibold text-slate-400" id="reg-pg-confirm-lbl">Confirm Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+                            <input id="reg-confirm-input" type="password" required placeholder="••••••••" class="w-full bg-black/60 border border-white/5 focus:border-purple-500/50 rounded-xl pl-11 pr-11 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-purple-500/30 transition-all placeholder:text-slate-600">
+                            <button type="button" onclick="togglePasswordVisibility('reg-confirm-input', 'reg-confirm-eye')" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors">
+                                <i id="reg-confirm-eye" class="fa-regular fa-eye-slash"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 条款勾选 -->
+                    <div class="flex items-start space-x-2 pt-2 cursor-pointer select-none">
+                        <input id="reg-terms-check" type="checkbox" required class="w-4 h-4 mt-0.5 rounded bg-black/60 border border-white/10 focus:ring-0 checked:bg-purple-600 focus:outline-none accent-purple-600">
+                        <span class="text-[11px] text-slate-400 leading-relaxed" id="reg-pg-agree">I agree to the Terms of Service and privacy policy guidelines.</span>
+                    </div>
+
+                    <!-- 流光注册提交按钮 -->
+                    <div class="glowing-btn-container w-full shadow-[0_0_25px_rgba(139,92,246,0.15)] mt-3">
+                        <button type="submit" class="w-full py-3 bg-black/90 hover:bg-white/[0.03] text-white font-semibold rounded-[12px] flex items-center justify-center space-x-2.5 transition-colors">
+                            <span id="reg-pg-btn-txt">Register Account</span>
+                            <i class="fa-solid fa-user-plus text-xs text-purple-400"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- 去登录切换 -->
+                <p class="text-center text-xs text-slate-400 pt-2">
+                    <span id="reg-pg-have-acc">Already have an account?</span>
+                    <a href="#" onclick="switchPage('login')" class="text-purple-400 hover:text-purple-300 font-semibold underline underline-offset-4 ml-1" id="reg-pg-login-link">Log In</a>
+                </p>
+            </div>
+        </main>
+
+        <!-- ==============================================
+             GLOBAL FOOTER (页脚) 
+             ============================================== -->
+        <footer class="mt-auto border-t border-white/5 bg-black/60 relative z-10 text-slate-500 py-12">
+            <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div class="space-y-4">
+                    <span class="text-lg font-bold text-white tracking-wider flex items-center space-x-2">
+                        <i class="fa-solid fa-sparkles text-blue-400"></i>
+                        <span id="foot-title">ZhiQi API Gateway</span>
+                    </span>
+                    <p class="text-xs text-slate-400 leading-relaxed" id="foot-desc">
+                        Deeply unified model hub powered by volumetric light and glassmorphic designs. Minimize billing layers, empowering developers for the AI era.
+                    </p>
+                </div>
+                <div>
+                    <h4 class="text-sm font-semibold text-white mb-4" id="foot-col-1-title">Top Endpoints</h4>
+                    <ul class="space-y-2 text-xs text-slate-400">
+                        <li><a href="#" class="hover:text-blue-400 transition-colors">DeepSeek-R1 (Reasoning)</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition-colors">GPT-4o (Classic Multimodal)</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition-colors">Claude 3.5 Sonnet</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-sm font-semibold text-white mb-4" id="foot-col-2-title">Product</h4>
+                    <ul class="space-y-2 text-xs text-slate-400">
+                        <li><a href="#" onclick="switchPage('console'); showConsoleTab('playground')" class="hover:text-blue-400 transition-colors">Playground Console</a></li>
+                        <li><a href="#advantages" class="hover:text-blue-400 transition-colors">Core Strengths</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-sm font-semibold text-white mb-4" id="foot-col-3-title">Policies & Terms</h4>
+                    <ul class="space-y-2 text-xs text-slate-400">
+                        <li><a href="#" class="hover:text-blue-400 transition-colors">Privacy Declarations</a></li>
+                        <li><a href="#" class="hover:text-blue-400 transition-colors">Service Level SLA</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="max-w-7xl mx-auto px-6 mt-12 pt-6 border-t border-white/5 flex flex-col md:flex-row justify-between items-center text-xs">
+                <span id="foot-copyright">&copy; 2026 ZhiQi. All Rights Reserved.</span>
+                <span class="mt-2 md:mt-0" id="foot-status">
+                    <i class="fa-solid fa-circle text-[8px] text-green-500 animate-pulse mr-1.5"></i>
+                    All edge gateway routes operational
+                </span>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- ==============================================
+         UI 互动弹窗集合 (Modals)
+         ============================================== -->
+
+    <!-- 创建令牌弹窗 (Create Token Modal) -->
+    <div id="token-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="glass-panel p-8 rounded-3xl max-w-md w-full space-y-6 relative border border-blue-500/30">
+            <button onclick="closeCreateTokenModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="space-y-1">
+                <h3 class="text-xl font-bold text-white" id="tok-m-modal-title">Create Secret Key Token</h3>
+                <p class="text-xs text-slate-400" id="tok-m-modal-desc">This secret key authorizes access to standard third-party tools (e.g. LobeChat or Dify).</p>
+            </div>
+            <div class="space-y-4 text-left">
+                <div class="space-y-2">
+                    <label class="text-xs font-semibold text-slate-300" id="tok-m-modal-label-1">Key Label (For reference)</label>
+                    <input id="new-token-name" type="text" placeholder="e.g. LobeChat-Eval" class="w-full bg-black/40 border border-white/5 focus:border-blue-500/50 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-xs font-semibold text-slate-300" id="tok-m-modal-label-2">Concurrent limit (Allowed QPS)</label>
+                    <input id="new-token-qps" type="number" value="10" class="w-full bg-black/40 border border-white/5 focus:border-blue-500/50 rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none">
+                </div>
+            </div>
+            <button onclick="submitCreateToken()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl transition-all spring-ease" id="tok-m-modal-btn">
+                Confirm Generation
+            </button>
+        </div>
+    </div>
+
+    <!-- 充值弹窗 (Recharge Modal) -->
+    <div id="recharge-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="glass-panel p-8 rounded-3xl max-w-sm w-full space-y-6 relative border border-blue-500/30 text-center">
+            <button onclick="closeRechargeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="space-y-2">
+                <i class="fa-solid fa-wallet text-3xl text-amber-500"></i>
+                <h3 class="text-xl font-bold" id="rech-m-title">Add Balance Credit</h3>
+                <p class="text-xs text-slate-400" id="rech-m-desc">Inside this evaluation sandbox, confirm to claim ¥500 test credit immediately.</p>
+            </div>
+            <button onclick="executeMockRecharge()" class="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-semibold rounded-xl spring-ease" id="rech-m-btn">
+                Claim ¥500 Credit
+            </button>
+        </div>
+    </div>
+
+    <!-- 全局浮窗通知 (Toast Notification) -->
+    <div id="toast-message" class="fixed bottom-6 right-6 z-[200] hidden max-w-sm p-4 rounded-xl border border-blue-500/30 glass-panel bg-black/90 shadow-[0_0_20px_rgba(59,130,246,0.2)] flex items-center space-x-3 transition-all transform translate-y-10 opacity-0">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-blue-400 text-lg"></i>
+        <p id="toast-text" class="text-xs text-slate-200 font-medium">Notification message</p>
+    </div>
+
+    <!-- ==============================================
+         核心 JavaScript 逻辑代码 
+         ============================================== -->
+    <script>
+        // ----------------------------------------------------
+        // 1. 全局状态 (State Management)
+        // ----------------------------------------------------
+        let state = {
+            currentPage: 'home', // 'home' | 'console' | 'login' | 'register'
+            currentConsoleTab: 'playground', 
+            sidebarCollapsed: false,
+            isLoggedIn: false,
+            userBalance: 3450.00,
+            language: 'en', // 默认英文语言
+            tokens: [
+                { id: 'tok_1', name: 'ZhiQi Core Token (Default)', value: 'zq_38s09a...8h89x', qps: '15', used: '1,203,500', created: '2026-05-01 12:00' },
+                { id: 'tok_2', name: 'Personal LobeChat Evaluation', value: 'zq_7f8d22...a9910', qps: '5', used: '345,528', created: '2026-05-15 14:12' }
+            ]
+        };
+
+        // ----------------------------------------------------
+        // 2. 页面启动与基础特效
+        // ----------------------------------------------------
+        window.onload = function() {
+            // 初始化环境特效
+            initMouseGlow();
+            initParticles();
+            initScrollReveal();
+            renderTokens();
+            
+            // 全局点击流侦测（关闭菜单弹窗等）
+            document.addEventListener('click', function(e) {
+                const dropdown = document.getElementById('notification-dropdown');
+                const btn = document.getElementById('notification-btn');
+                if (dropdown && btn && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+                    closeNotificationDropdown();
+                }
+            });
+        };
+
+        // 鼠标高光移动追踪
+        function initMouseGlow() {
+            const glow = document.getElementById('mouse-glow');
+            document.addEventListener('mousemove', (e) => {
+                glow.style.left = e.clientX + 'px';
+                glow.style.top = e.clientY + 'px';
+                window.mouseX = e.clientX;
+                window.mouseY = e.clientY;
+            });
+
+            document.addEventListener('mouseleave', () => {
+                window.mouseX = undefined;
+                window.mouseY = undefined;
+            });
+        }
+
+        // 尘埃粒子发光物理特效
+        function initParticles() {
+            const canvas = document.getElementById('bg-particles');
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            class StarDust {
+                constructor() {
+                    this.reset(true);
+                }
+                reset(init = false) {
+                    this.x = Math.random() * canvas.width;
+                    this.y = init ? Math.random() * canvas.height : -10;
+                    this.vx = (Math.random() - 0.5) * 0.1;
+                    this.vy = Math.random() * 0.15 + 0.05;
+                    this.size = Math.random() * 1.3 + 0.5;
+                    if (Math.random() > 0.95) {
+                        this.size = Math.random() * 2 + 2;
+                    }
+                    this.baseAlpha = Math.random() * 0.4 + 0.15;
+                    this.alpha = this.baseAlpha;
+                    this.blinkSpeed = Math.random() * 0.01 + 0.003;
+                    this.blinkPhase = Math.random() * Math.PI * 2;
+                    this.swaySpeed = Math.random() * 0.005 + 0.001;
+                    this.swayWidth = Math.random() * 1.2 + 0.2;
+                    this.swayPhase = Math.random() * Math.PI * 2;
+                }
+                update() {
+                    this.y += this.vy;
+                    this.swayPhase += this.swaySpeed;
+                    this.x += this.vx + Math.sin(this.swayPhase) * this.swayWidth * 0.1;
+                    this.blinkPhase += this.blinkSpeed;
+                    
+                    const distanceToLightCenter = Math.abs(this.x - canvas.width / 2);
+                    const isWithinBeam = distanceToLightCenter < (canvas.width * 0.35); 
+                    
+                    if (isWithinBeam) {
+                        const beamIntensityFactor = (1 - (distanceToLightCenter / (canvas.width * 0.35)));
+                        this.alpha = this.baseAlpha * (0.6 + Math.sin(this.blinkPhase) * 0.4) * (1.0 + beamIntensityFactor * 2.2);
+                    } else {
+                        this.alpha = this.baseAlpha * (0.6 + Math.sin(this.blinkPhase) * 0.4);
+                    }
+
+                    if (window.mouseX !== undefined && window.mouseY !== undefined) {
+                        const dx = this.x - window.mouseX;
+                        const dy = this.y - window.mouseY;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < 150) {
+                            const force = (150 - dist) / 150;
+                            const hoverAngle = Math.atan2(dy, dx);
+                            this.x += Math.cos(hoverAngle) * force * 1.2;
+                            this.y += Math.sin(hoverAngle) * force * 1.2;
+                        }
+                    }
+
+                    if (this.y > canvas.height + 10 || this.x < -10 || this.x > canvas.width + 10) {
+                        this.reset(false);
+                    }
+                }
+                draw() {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(186, 230, 253, ${Math.min(1, this.alpha)})`;
+                    if (this.size > 2.2) {
+                        ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+                        ctx.shadowBlur = 10;
+                    }
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+
+            const totalCount = Math.min(130, Math.floor((canvas.width * canvas.height) / 10000));
+            for (let i = 0; i < totalCount; i++) {
+                particles.push(new StarDust());
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    p.update();
+                    p.draw();
+                });
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        // 入场平滑渐显监听
+        function initScrollReveal() {
+            const reveals = document.querySelectorAll('.scroll-reveal');
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('active');
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            reveals.forEach(r => observer.observe(r));
+        }
+
+        // ----------------------------------------------------
+        // 3. SPA 页面路由核心控制器
+        // ----------------------------------------------------
+        function switchPage(page) {
+            state.currentPage = page;
+            const homeSec = document.getElementById('page-home');
+            const consoleSec = document.getElementById('page-console');
+            const loginSec = document.getElementById('page-login');
+            const registerSec = document.getElementById('page-register');
+            
+            const header = document.querySelector('header');
+            const footer = document.querySelector('footer');
+            
+            const hBtn = document.getElementById('nav-home-btn');
+            const cBtn = document.getElementById('nav-console-btn');
+
+            // 初始化：隐藏所有 SPA 容器板块
+            homeSec.classList.add('hidden');
+            consoleSec.classList.add('hidden');
+            loginSec.classList.add('hidden');
+            registerSec.classList.add('hidden');
+            
+            // 恢复/隐藏全局大框架
+            header.classList.remove('hidden');
+            footer.classList.remove('hidden');
+
+            if (page === 'home') {
+                homeSec.classList.remove('hidden');
+                hBtn.className = "px-5 py-2 rounded-lg text-sm font-medium text-blue-400 bg-white/5 transition-all";
+                cBtn.className = "px-5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-all";
+            } else if (page === 'console') {
+                consoleSec.classList.remove('hidden');
+                hBtn.className = "px-5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-all";
+                cBtn.className = "px-5 py-2 rounded-lg text-sm font-medium text-blue-400 bg-white/5 transition-all";
+                showConsoleTab(state.currentConsoleTab);
+            } else if (page === 'login') {
+                loginSec.classList.remove('hidden');
+                header.classList.add('hidden'); // 沉浸式登录无 Header
+                footer.classList.add('hidden'); // 沉浸式登录无 Footer
+            } else if (page === 'register') {
+                registerSec.classList.remove('hidden');
+                header.classList.add('hidden'); // 沉浸式注册无 Header
+                footer.classList.add('hidden'); // 沉浸式注册无 Footer
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // 控制台子面板跳转切换
+        function showConsoleTab(tabId) {
+            state.currentConsoleTab = tabId;
+            const panels = document.querySelectorAll('#console-viewport > div');
+            panels.forEach(p => p.classList.add('hidden'));
+
+            const activePanel = document.getElementById(`panel-${tabId}`);
+            if (activePanel) {
+                activePanel.classList.remove('hidden');
+                activePanel.style.opacity = '0';
+                activePanel.style.transform = 'scale(0.98) translateY(10px)';
+                setTimeout(() => {
+                    activePanel.style.transition = 'all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+                    activePanel.style.opacity = '1';
+                    activePanel.style.transform = 'scale(1) translateY(0)';
+                }, 50);
+            }
+
+            const buttons = document.querySelectorAll('#console-sidebar button');
+            buttons.forEach(b => {
+                b.classList.remove('text-white', 'bg-white/5');
+                b.classList.add('text-slate-400');
+            });
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-400');
+                activeBtn.classList.add('text-white', 'bg-white/5');
+            }
+        }
+
+        // 折叠左侧导航栏
+        function toggleSidebar() {
+            state.sidebarCollapsed = !state.sidebarCollapsed;
+            const sidebar = document.getElementById('console-sidebar');
+            const toggleIcon = document.getElementById('sidebar-toggle-icon');
+            const sidebarTexts = document.querySelectorAll('.sidebar-text');
+            const sidebarTitles = document.querySelectorAll('.sidebar-title');
+
+            if (state.sidebarCollapsed) {
+                sidebar.classList.remove('md:w-64');
+                sidebar.classList.add('md:w-20');
+                sidebarTexts.forEach(t => t.classList.add('hidden'));
+                sidebarTitles.forEach(t => t.classList.add('invisible'));
+                toggleIcon.className = "fa-solid fa-angles-right";
+            } else {
+                sidebar.classList.remove('md:w-20');
+                sidebar.classList.add('md:w-64');
+                sidebarTexts.forEach(t => t.classList.remove('hidden'));
+                sidebarTitles.forEach(t => t.classList.remove('invisible'));
+                toggleIcon.className = "fa-solid fa-angles-left";
+            }
+        }
+
+        // ----------------------------------------------------
+        // 4. 输入框密码可视状态切换
+        // ----------------------------------------------------
+        function togglePasswordVisibility(inputId, eyeIconId) {
+            const passInput = document.getElementById(inputId);
+            const eyeIcon = document.getElementById(eyeIconId);
+            if (!passInput || !eyeIcon) return;
+            
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.className = "fa-regular fa-eye text-slate-200";
+            } else {
+                passInput.type = 'password';
+                eyeIcon.className = "fa-regular fa-eye-slash text-slate-500";
+            }
+        }
+
+        // ----------------------------------------------------
+        // 5. 登录与注册提交模拟控制
+        // ----------------------------------------------------
+        function handleLoginSubmit(event) {
+            event.preventDefault();
+            const email = document.getElementById('login-email-input').value.trim();
+            if (!email) return;
+
+            // 提取本地用户名
+            const extractedUser = email.split('@')[0];
+            state.isLoggedIn = true;
+            
+            // 更新用户名与顶部账户状态
+            document.getElementById('side-username').innerText = extractedUser;
+            updateLocalization(); 
+
+            showToast(state.language === 'en' ? `Welcome back, ${extractedUser}!` : `欢迎回来，${extractedUser}！`, "success");
+            switchPage('console');
+        }
+
+        function handleRegisterSubmit(event) {
+            event.preventDefault();
+            const username = document.getElementById('reg-username-input').value.trim();
+            const company = document.getElementById('reg-company-input').value.trim();
+            const phone = document.getElementById('reg-phone-input').value.trim();
+            const code = document.getElementById('reg-code-input').value.trim();
+            const pass = document.getElementById('reg-password-input').value;
+            const confirmPass = document.getElementById('reg-confirm-input').value;
+
+            if (code !== "123456") {
+                showToast(state.language === 'en' ? "Invalid SMS code! (Try '123456')" : "验证码无效！(请尝试输入 '123456')", "error");
+                return;
+            }
+
+            if (pass !== confirmPass) {
+                showToast(state.language === 'en' ? "Passwords do not match!" : "两次密码不一致，请重新检查！", "error");
+                return;
+            }
+
+            // 注册成功并一键登入
+            state.isLoggedIn = true;
+            document.getElementById('side-username').innerText = username;
+            updateLocalization();
+
+            showToast(state.language === 'en' ? "Registration successful! Welcome to ZhiQi!" : "注册成功！欢迎加入智启高可用网关中枢！", "success");
+            switchPage('console');
+        }
+
+        function handleSSOLogin(platform) {
+            showToast(state.language === 'en' ? `Connecting safely to ${platform}...` : `正在安全连接至 ${platform} 授权中心...`, "info");
+            setTimeout(() => {
+                state.isLoggedIn = true;
+                document.getElementById('side-username').innerText = `${platform}User`;
+                updateLocalization();
+                showToast(state.language === 'en' ? `Logged in via ${platform}!` : `已成功通过 ${platform} 授权登录！`, "success");
+                switchPage('console');
+            }, 1200);
+        }
+
+        // ----------------------------------------------------
+        // 6. 顶栏通知功能控制
+        // ----------------------------------------------------
+        function toggleNotificationDropdown(e) {
+            if (e) e.stopPropagation();
+            const dropdown = document.getElementById('notification-dropdown');
+            if (!dropdown) return;
+            
+            if (dropdown.classList.contains('hidden')) {
+                dropdown.classList.remove('hidden');
+                setTimeout(() => {
+                    dropdown.classList.remove('scale-95', 'opacity-0');
+                    dropdown.classList.add('scale-100', 'opacity-100');
+                }, 10);
+            } else {
+                closeNotificationDropdown();
+            }
+        }
+
+        function closeNotificationDropdown() {
+            const dropdown = document.getElementById('notification-dropdown');
+            if (dropdown && !dropdown.classList.contains('hidden')) {
+                dropdown.classList.remove('scale-100', 'opacity-100');
+                dropdown.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    dropdown.classList.add('hidden');
+                }, 200);
+            }
+        }
+
+        function clearNotifications(e) {
+            if (e) e.stopPropagation();
+            const badge = document.getElementById('notification-badge');
+            if (badge) {
+                badge.style.display = 'none';
+            }
+            closeNotificationDropdown();
+            showToast(state.language === 'en' ? "All notifications marked as read." : "所有通知已标记为已读！", "success");
+        }
+
+        // ----------------------------------------------------
+        // 🌐 多语言一键翻译核心映射表 (Translation Dictionary)
+        // ----------------------------------------------------
+        const dict = {
+            en: {
+                logo: "ZhiQi",
+                nav_home: "Home",
+                nav_console: "Console",
+                auth_btn: "Log In",
+                auth_btn_logged: "Admin Sandbox",
+                
+                notif_title: "System Notifications",
+                notif_clear: "Mark all as read",
+                notif_viewall: "View full request logs &rarr;",
+                notif_badge_1: "System Upgrade",
+                notif_desc_1: "DeepSeek-R1 direct inference channels have been expanded. Latency is reduced by 15%.",
+                notif_badge_2: "Quota Issued",
+                notif_desc_2: "Successfully claimed ¥500 trial quota. High availability load balance activated.",
+                notif_badge_3: "Security Bulletin",
+                notif_desc_3: "Multi-datacenter elastic routing nodes validated. Zero-log privacy isolation initialized.",
+                notif_time_1: "Just now",
+                notif_time_2: "2h ago",
+                notif_time_3: "Yesterday",
+
+                hero_badge: "Next-Gen AI Aggregation Control Hub",
+                hero_title_1: "Unified LLM",
+                hero_title_2: "API Gateway",
+                hero_subtitle: "Better Price | Higher Stability | Rapid Integration",
+                hero_btn: "Get Started Now",
+
+                hot_sub: "High Performance API",
+                hot_title: "Popular LLM APIs",
+                hot_desc: "We deeply aggregate top endpoints from industry leaders. Simplified single API schemas, robustly supporting massive traffic.",
+                hot_view_all: "Browse all 50+ models",
+
+                model_tag_1: "RECOMMENDED",
+                model_tag_2: "CLASSIC",
+                model_tag_3: "LOGICAL",
+                model_tag_4: "MULTIMODAL",
+                model_desc_1: "Ultimate reasoning power. Offering market-leading performance in math and code logic at incredibly low cost.",
+                model_desc_2: "OpenAI flagship multimodal giant, bringing outstanding general knowledge and ultra-fast reaction times.",
+                model_desc_3: "Excellent tone of voice and outstanding programming skills, a prime model endpoint for sophisticated enterprise flows.",
+                model_desc_4: "Millions of context window limits, supporting raw video audio parsing alongside text parameters.",
+
+                adv_sub: "Our Strengths",
+                adv_title: "How We Empower You",
+                adv_desc: "Break through API fragments. Standardize multi-network AI calculations with high resilience and premium routing.",
+                adv_ct_1: "High Availability Architecture",
+                adv_cd_1: "Through geographically isolated server configurations, automatic fallback redirects request packets if underlying nodes encounter timeouts, ensuring 99.99% system uptime.",
+                adv_ct_2: "Revolutionary Cost Control",
+                adv_cd_2: "Smart packet scheduling automatically balances incoming payload weight to secure the cheapest available route pricing, driving down operational expenses by nearly 30%.",
+                adv_ct_3: "Zero-Log Privacy Guard",
+                adv_cd_3: "Operating inside completely encrypted SSL nodes, we hold no user prompt data. No long-term logs are cached, preserving your commercial logic and trade secrets intact.",
+
+                price_sub: "Flexible Pricing Plans",
+                price_title: "Tailored Pricing Structures",
+                price_desc: "Support flexible Pay-as-you-go settings. Choose ideal solutions for both rapid individual testing and large enterprise instances.",
+                
+                p1_title: "Personal Developer",
+                p1_sub: "/ Free Sign Up",
+                p1_desc: "Perfect for evaluation and micro-service testing workflows.",
+                p1_feat_1: "Daily limits up to 10,000 requests",
+                p1_feat_2: "Full access to standard API models",
+                p1_feat_3: "Standard execution routing speed",
+                p1_feat_4: "Standard community support forums",
+                p1_btn: "Begin Testing",
+
+                p2_title: "Team & Enterprise",
+                p2_sub: "/ Month",
+                p2_desc: "Built-in baseline usage balances with flexible overage adjustments.",
+                p2_feat_1: "Bundled with ¥350 raw quota per month",
+                p2_feat_2: "Unbounded QPS peak limits",
+                p2_feat_3: "Exclusive enterprise high throughput pipes",
+                p2_feat_4: "Advanced analytics charts & key management",
+                p2_feat_5: "24/7 Priority support SLA agreements",
+                p2_btn: "Subscribe Now",
+
+                p3_title: "On-Premise Private",
+                p3_sub: "/ Dedicated Pricing",
+                p3_desc: "Fully isolated enterprise routing gateways deployed behind your firewall.",
+                p3_feat_1: "Completely isolated local server instances",
+                p3_feat_2: "Multi-cloud gateway balance controls",
+                p3_feat_3: "Hardware-accelerated SSL decoding filters",
+                p3_feat_4: "Assigned engineers for maintenance and audit",
+                p3_btn: "Contact Experts",
+
+                p3_price: "Custom",
+
+                side_cat_1: "Real-time Interaction",
+                side_cat_2: "Core Monitoring",
+                side_cat_3: "User Options",
+                side_cat_4: "Admin Controls",
+
+                side_item_1: "Playground",
+                side_item_2: "Chat Console",
+                side_item_3: "Dashboard",
+                side_item_4: "Key Management",
+                side_item_5: "Usage Logs",
+                side_item_6: "Image Logs",
+                side_item_7: "Task Logs",
+                side_item_8: "Wallet Management",
+                side_item_9: "Settings",
+                side_item_10: "Channels",
+                side_item_11: "Subscriptions",
+                side_item_12: "Models",
+                side_item_13: "Deployments",
+                side_item_14: "Redeem Codes",
+                side_item_15: "Users",
+                side_item_16: "Global Settings",
+
+                play_title: "Playground",
+                play_desc: "Configure API parameters dynamically. Real-time evaluation of prompt and execution parameters.",
+                play_sys: "System Prompt",
+                play_welcome: "Hello! I am the playground testing agent. Configure parameter sliders on the right and type any query below to evaluate model capabilities.",
+                play_send: "Send Test",
+                play_tuning: "Model Tuning",
+                play_temp_d: "Higher values increase creative chaos and randomness.",
+                play_tokens_d: "Maximum output length permitted for single generations.",
+
+                chat_title: "Multi-Seat Collaboration Console",
+                chat_desc: "Empower collaborative chat features for your organization. Aggregate chat structures and audit token logs on specific conversations. This asset is currently in grey-tier Canary test.",
+                chat_btn: "Request Pilot Testing Invite",
+
+                dash_title: "Dashboard",
+                dash_desc: "Live auditing of active API cost parameters and gateway node health inside this billing cycle.",
+                dash_live: "Updated 1m ago",
+                dash_c1_title: "Today's Expense",
+                dash_c1_desc: "12% less than yesterday",
+                dash_c2_title: "Total Tokens Used",
+                dash_c2_desc: "Input: 1.1M / Output: 0.44M",
+                dash_c3_title: "Available Quota",
+                dash_c3_desc: "Recharge Now &rarr;",
+                dash_c4_title: "API Success Rate",
+                dash_c4_desc: "Only 2 timeout re-routes",
+                dash_chart_title: "Weekly API Requests (Mon - Sun)",
+                dash_chart_unit: "Unit: 10k requests / day",
+                dash_peak: "Peak: 18k",
+                day_4: "Thu (Today)",
+
+                tok_m_title: "Token Keys",
+                tok_m_desc: "Your secret API key credentials are used to authorize calls. Keep them secured.",
+                tok_m_btn: "Create New Key",
+                tab_col_1: "Name",
+                tab_col_2: "Secret Key (Token Value)",
+                tab_col_3: "Allowed QPS",
+                tab_col_4: "Consumed (Tokens)",
+                tab_col_5: "Created At",
+                tab_col_6: "Action",
+
+                logs_use_title: "API Usage Logs",
+                logs_use_desc: "Track granular executions, input/output tokens weight and server latency parameters.",
+                th_1: "Timestamp",
+                th_2: "Model Endpoint",
+                th_3: "Client IP",
+                th_4: "Input/Output Tokens",
+                th_5: "Compute Delay",
+                th_6: "Status",
+
+                logs_img_title: "Drawing/Image Generation Logs",
+                logs_img_desc: "Browse Midjourney, DALL-E and Stable Diffusion raw images and generations history.",
+                logs_img_empty_title: "No multimedia records cached",
+                logs_img_empty_desc: "You have not requested images from DALL-E or Midjourney models in the last 30 days.",
+
+                logs_task_title: "Asynchronous Task Schedules",
+                logs_task_desc: "Audit long-running computations like custom LLM fine-tuning or Sora video jobs.",
+                logs_task_card_title: "Model Fine-Tuning Task ID: FT-8021-9",
+                logs_task_card_desc: "Source: GPT-4o-mini | Status: Processing",
+
+                wallet_title: "Wallet & Billing",
+                wallet_desc: "Track current deposit limits, billing parameters and adjust credit limits.",
+                wallet_btn: "Add balance credit",
+                wallet_c1_t: "Available Cash Quota",
+                wallet_c1_b: "Healthy account limits",
+                wallet_c2_t: "Overage Balance (Owed)",
+                wallet_c2_d: "Billing cycle: 05-01 to Today",
+                wallet_c3_t: "Enterprise Discount Rate",
+                wallet_c3_d: "Group tier: V2 Team Developer",
+
+                profile_title: "Profile Settings",
+                profile_desc: "Update user metadata, security keys and communication triggers.",
+                profile_f1: "Registered E-mail / Username",
+                profile_f2: "Contact Number",
+                profile_save: "Save Profile",
+
+                adm_c_title: "Channels",
+                adm_c_badge: "42 active channels balanced globally",
+                adm_s_title: "Global Subscriptions",
+                adm_s_desc: "No exclusive subscription rules assigned to current administrator.",
+                adm_m_title: "Models Directory",
+                adm_m_c1_desc: "Pipes: 6 | Max QPS: 200",
+                adm_m_c2_desc: "Pipes: 4 | Max QPS: 150",
+                adm_m_c1_badge: "Operational",
+                adm_m_c2_badge: "Operational",
+                adm_d_title: "Model Deployments",
+                adm_d_desc: "Spin up local servers or allocate H20, L40s GPU resources to generate customized web endpoint pipes.",
+                adm_r_title: "Redeem Code Management",
+                adm_r_desc: "Deploy batch generation, export and validate redeem codes for standard credit promotions.",
+                adm_u_title: "Users List",
+                adm_u_desc: "Audit active accounts, last-seen IP logs, and apply billing bans or priority quota overrides.",
+                adm_g_title: "Global Configurations",
+                adm_g_desc: "Fine-tune properties like gateway name, announcement banner details, token conversion multipliers and safety checks.",
+
+                foot_title: "ZhiQi API Gateway",
+                foot_desc: "Deeply unified model hub powered by volumetric light and glassmorphic designs. Minimize billing layers, empowering developers for the AI era.",
+                foot_col_1: "Top Endpoints",
+                foot_col_2: "Product",
+                foot_col_3: "Policies & Terms",
+                foot_copyright: "&copy; 2026 ZhiQi. All Rights Reserved.",
+                foot_status: "All edge gateway routes operational",
+
+                // 🚀 登录与注册全新国际化翻译 (EN)
+                login_pg_title: "Sign In to ZhiQi",
+                login_pg_subtitle: "Access your next-generation unified API gateway",
+                login_pg_email_lbl: "Email Address",
+                login_pg_pass_lbl: "Password",
+                login_pg_forgot: "Forgot password?",
+                login_pg_remember: "Remember this machine",
+                login_pg_btn_txt: "Authorize & Sign In",
+                login_pg_or: "Or sign in with",
+                login_pg_no_acc: "Don't have an account?",
+                login_pg_signup_link: "Sign Up",
+
+                reg_pg_title: "Create Account",
+                reg_pg_subtitle: "Start your ultimate AI orchestration with ZhiQi",
+                reg_pg_user_lbl: "Username",
+                reg_pg_company_lbl: "Company Name",
+                reg_pg_phone_lbl: "Phone Number",
+                reg_pg_code_lbl: "SMS Verification Code",
+                reg_pg_sms_btn: "Get Code",
+                reg_pg_pass_lbl: "Password",
+                reg_pg_confirm_lbl: "Confirm Password",
+                reg_pg_agree: "I agree to the Terms of Service and privacy policy guidelines.",
+                reg_pg_btn_txt: "Register Account",
+                reg_pg_have_acc: "Already have an account?",
+                reg_pg_login_link: "Log In",
+                back_home: "Back to Home"
+            },
+            zh: {
+                logo: "智启",
+                nav_home: "首页",
+                nav_console: "控制台",
+                auth_btn: "立即登录",
+                auth_btn_logged: "管理员测试号",
+                
+                notif_title: "系统通知",
+                notif_clear: "标记已读",
+                notif_viewall: "查看全量调用日志 &rarr;",
+                notif_badge_1: "系统升级",
+                notif_desc_1: "DeepSeek-R1 推理直连通道已全线扩容，高吞吐线路延迟降低 15%。",
+                notif_badge_2: "配额充足",
+                notif_desc_2: "成功领取 ¥500 体验配额，自动结算与后付费通道负载均衡平稳。",
+                notif_badge_3: "安全盾通告",
+                notif_desc_3: "多机房弹性冗余网络测试通过，已为您激活“零日志敏感隔离”高防通道。",
+                notif_time_1: "刚刚",
+                notif_time_2: "2小时前",
+                notif_time_3: "昨天",
+
+                hero_badge: "下一代 AI 聚合控制中枢",
+                hero_title_1: "大模型统一",
+                hero_title_2: "API网关",
+                hero_subtitle: "更好的价格 | 更好的稳定性 | 极速一键集成",
+                hero_btn: "立即接入",
+
+                hot_sub: "高性能 API",
+                hot_title: "热门大模型 API",
+                hot_desc: "我们深度聚合行业领军者的顶尖端点，精简请求接口，支持千万并发，满足各类场景需求。",
+                hot_view_all: "浏览全部 50+ 模型",
+
+                model_tag_1: "推荐 / 極速",
+                model_tag_2: "通用 / 经典",
+                model_tag_3: "创作 / 逻辑",
+                model_tag_4: "多模态 / 极速",
+                model_desc_1: "极致推理能力，以低廉的价格实现领先行业的数学及编程性能。",
+                model_desc_2: "OpenAI 全能多模态旗舰，支持高精度的推理及极快的数据响应速度。",
+                model_desc_3: "极致的行文逻辑与代码编写能力，复杂业务的最佳首选模型。",
+                model_desc_4: "支持百万 tokens 上下文输入，融合图像、音频及视频的复杂多模态解析能力。",
+
+                adv_sub: "我们的优势",
+                adv_title: "我们如何为您赋能",
+                adv_desc: "打破底层异构，聚合大模型碎片生态，以极高鲁棒性支撑千万级 AI 计算请求。",
+                adv_ct_1: "极速高可用架构",
+                adv_cd_1: "通过多地高冗余弹性集群部署，自动对延迟过高、连接失败的底层供应商进行无感瞬间漂移，确保 99.99% 的服务可用性。",
+                adv_ct_2: "革命性的实惠价格",
+                adv_cd_2: "基于高通量智能调度路由算法，在不同时间段和底层节点中自动获取底价，为您降低近 30% 费率，真正做到用得起、放肆用。",
+                adv_ct_3: "零日志敏感隔离",
+                adv_cd_3: "采用完全加密的请求信道，坚决遵守零存储隐私保障。系统不会长期记录及挖掘您的提示词，全面合规守护商业和个人秘密。",
+
+                price_sub: "弹性计费方案",
+                price_title: "量身定做的付费方案",
+                price_desc: "支持灵活按需后付费（Pay-as-you-go），企业或个人均可轻松实现降本增效。",
+                
+                p1_title: "个人开发者",
+                p1_sub: "/ 注册即可使用",
+                p1_desc: "满足日常测试与轻量级开发部署。",
+                p1_feat_1: "每天 10,000 次请求限制",
+                p1_feat_2: "支持全部主流大模型渠道",
+                p1_feat_3: "普通 API 响应吞吐",
+                p1_feat_4: "社区技术支持",
+                p1_btn: "开始测试",
+
+                p2_title: "团队与企业版",
+                p2_sub: "/ 月",
+                p2_desc: "包含部分免费调用额度，额外消耗后付费。",
+                p2_feat_1: "每月预配 ¥350 的调用额度",
+                p2_feat_2: "无限制 QPS 突发限制",
+                p2_feat_3: "专属的高速专用调用路由",
+                p2_feat_4: "高级使用统计与控制面板",
+                p2_feat_5: "24/7 快速响应服务保障",
+                p2_btn: "立即充值订阅",
+
+                p3_title: "大企业私有化",
+                p3_sub: "/ 针对性报价",
+                p3_desc: "全套私有网关与路由节点部署。",
+                p3_feat_1: "完全私有本地集群部署",
+                p3_feat_2: "多机房底层通道自主控制",
+                p3_feat_3: "私有安全网闸与端到端加密",
+                p3_feat_4: "专家工程师上门维保保障",
+                p3_btn: "联系专属专家",
+
+                p3_price: "定制",
+
+                side_cat_1: "实时交互",
+                side_cat_2: "核心监控",
+                side_cat_3: "用户设置",
+                side_cat_4: "管理员权限",
+
+                side_item_1: "操练场 (Playground)",
+                side_item_2: "聊天控制台",
+                side_item_3: "数据看板",
+                side_item_4: "令牌管理",
+                side_item_5: "使用日志",
+                side_item_6: "绘图日志",
+                side_item_7: "任务日志",
+                side_item_8: "钱包管理",
+                side_item_9: "个人设置",
+                side_item_10: "渠道管理",
+                side_item_11: "订阅管理",
+                side_item_12: "模型管理",
+                side_item_13: "模型部署",
+                side_item_14: "兑换码管理",
+                side_item_15: "用户管理",
+                side_item_16: "系统设置",
+
+                play_title: "操练场 (Playground)",
+                play_desc: "快捷配置 API 属性，零成本测试各种大语言模型在各种 System 指令下的输出效果。",
+                play_sys: "System Prompt (系统微设)",
+                play_welcome: "你好！我是统一 API 网关测试机器人。你可以选择模型，然后发送任意问题进行测试。",
+                play_send: "发送测试",
+                play_tuning: "API 模型微调",
+                play_temp_d: "越高的值会产生越具有创造力和随机的答案。",
+                play_tokens_d: "单次响应允许返回的最大 token 长度上限。",
+
+                chat_title: "企业多席位聊天控制台",
+                chat_desc: "在这里您可以为团队开启协作式聊天，记录每次交互并对每个会话的 Token 进行统一监控。该功能目前处于金丝雀灰度测试中。",
+                chat_btn: "申请加入测试资格",
+
+                dash_title: "数据看板 (Dashboard)",
+                dash_desc: "实时统计您在当前结算周期内的 API 消耗和调用响应健康度。",
+                dash_live: "更新于 1 分钟前",
+                dash_c1_title: "今日总支出",
+                dash_c1_desc: "相比昨日降低 12%",
+                dash_c2_title: "总 Token 消耗",
+                dash_c2_desc: "其中输入: 1.1M / 输出: 0.44M",
+                dash_c3_title: "当前可用额度",
+                dash_c3_desc: "点击立即充值 &rarr;",
+                dash_c4_title: "API 请求成功率",
+                dash_c4_desc: "仅 2 次超时重试",
+                dash_chart_title: "近一周请求数监控 (周一 - 周日)",
+                dash_chart_unit: "单位: 万次 / 日",
+                dash_peak: "峰值: 18k",
+                day_4: "周四 (今)",
+
+                tok_m_title: "令牌管理 (API Keys)",
+                tok_m_desc: "密钥是用于向我们的网关接口验证身份的唯一凭据，切勿向他人泄漏。",
+                tok_m_btn: "创建新密钥",
+                tab_col_1: "名称",
+                tab_col_2: "密钥值 (Token Value)",
+                tab_col_3: "总配额 (QPS)",
+                tab_col_4: "已使用 (Tokens)",
+                tab_col_5: "创建时间",
+                tab_col_6: "操作",
+
+                logs_use_title: "接口使用日志",
+                logs_use_desc: "精确追踪每次通过统一 API 调用的终端消耗、模型名称及耗时。",
+                th_1: "时间",
+                th_2: "接口模型",
+                th_3: "操作IP",
+                th_4: "输入/输出 Tokens",
+                th_5: "计算耗时",
+                th_6: "状态",
+
+                logs_img_title: "文生图 / 绘图日志",
+                logs_img_desc: "查看Midjourney、DALL-E等绘图模型的请求记录与生成的历史结果缩略。",
+                logs_img_empty_title: "未检测到多媒体生成记录",
+                logs_img_empty_desc: "您最近 30 天内未使用 DALL-E、Midjourney 或 Stable Diffusion 相关模型。",
+
+                logs_task_title: "异步长任务日志",
+                logs_task_desc: "监控后台视频生成、大文件微调等长耗时异步计算任务的阶段进度和回调状态。",
+                logs_task_card_title: "模型微调(Fine-tuning) 任务 ID: FT-8021-9",
+                logs_task_card_desc: "源模型: GPT-4o-mini | 状态: 评估中",
+
+                wallet_title: "我的钱包 & 计费",
+                wallet_desc: "管理您的储值余额、账单明细并进行弹性配额扩充。",
+                wallet_btn: "立即账户储值",
+                wallet_c1_t: "可用资金总额",
+                wallet_c1_b: "信用良好且未锁死额度",
+                wallet_c2_t: "本期代扣 (含后付费)",
+                wallet_c2_d: "计费账期: 05-01 至 今日",
+                wallet_c3_t: "企业绑定折扣卡",
+                wallet_c3_d: "等级: V2 团队开发者",
+
+                profile_title: "个人设置 (Profile)",
+                profile_desc: "更新并设定您的系统偏好、多重安全防护和系统通知接口。",
+                profile_f1: "注册邮箱 / 用户名",
+                profile_f2: "联系电话",
+                profile_save: "保存个人信息",
+
+                adm_c_title: "渠道管理 (Channels)",
+                adm_c_badge: "全局共 42 个健康渠道正在轮询负载",
+                adm_s_title: "订阅计划管理 (Subscriptions)",
+                adm_s_desc: "暂无活动状态的管理员专属订阅配置。所有渠道订阅均属于全局共享。",
+                adm_m_title: "大语言/多模态模型目录",
+                adm_m_c1_desc: "已部署通道: 6 | QPS限值: 200",
+                adm_m_c2_desc: "已部署通道: 4 | QPS限值: 150",
+                adm_m_c1_badge: "正常工作",
+                adm_m_c2_badge: "正常工作",
+                adm_d_title: "模型部署控制台",
+                adm_d_desc: "在此模块中可以配置私有算力服务器或将 H20、L40s 算力直接转化为可用的 API 服务端口。",
+                adm_r_title: "充值及兑换码配置 (Redeem Codes)",
+                adm_r_desc: "支持批量生成、导出和废弃兑换卡密，实现完美的线下分销和赠送服务。",
+                adm_u_title: "全站用户管理 (Users)",
+                adm_u_desc: "查看已注册开发者的账户限额、最后登录 IP、使用等级，并支持对其密钥进行全局强制冻结或吊销。",
+                adm_g_title: "网关全局配置",
+                adm_g_desc: "设置包括系统名称（如“智启”）、前端公告、全局充值比率、默认新建用户初始赠送配额、敏感词过滤拦截等。",
+
+                foot_title: "智启 API 网关",
+                foot_desc: "基于拟态微网格架构打造的大模型聚合中枢。以更实惠的开销，赋能万物互联的 AI 时代。",
+                foot_col_1: "热门端点",
+                foot_col_2: "产品",
+                foot_col_3: "合规与支持",
+                foot_copyright: "&copy; 2026 智启. All Rights Reserved.",
+                foot_status: "全部边缘高可用节点正常运行中",
+
+                // 🚀 登录与注册全新国际化翻译 (ZH)
+                login_pg_title: "登录 智启 账号",
+                login_pg_subtitle: "极速接入您的下一代高可用统一网关中枢",
+                login_pg_email_lbl: "邮箱地址",
+                login_pg_pass_lbl: "安全密码",
+                login_pg_forgot: "忘记密码？",
+                login_pg_remember: "在此电脑上记住我",
+                login_pg_btn_txt: "授权安全登入",
+                login_pg_or: "或者通过以下方式连接",
+                login_pg_no_acc: "还没有账号？",
+                login_pg_signup_link: "立即注册",
+
+                reg_pg_title: "创建智启账号",
+                reg_pg_subtitle: "开始体验极速、低价的 API 统一网关分流服务",
+                reg_pg_user_lbl: "开发者用户名",
+                reg_pg_company_lbl: "公司名称",
+                reg_pg_phone_lbl: "手机号",
+                reg_pg_code_lbl: "短信验证码",
+                reg_pg_sms_btn: "获取验证码",
+                reg_pg_pass_lbl: "登录密码",
+                reg_pg_confirm_lbl: "重复输入密码",
+                reg_pg_agree: "我已阅读并同意服务条款协议和隐私保护条例。",
+                reg_pg_btn_txt: "确认创建并登入",
+                reg_pg_have_acc: "已有智启账号？",
+                reg_pg_login_link: "立即登录",
+                back_home: "返回首页"
+            }
+        };
+
+        // ----------------------------------------------------
+        // 5. 语言切换执行逻辑 (Localization Switcher)
+        // ----------------------------------------------------
+        function toggleLanguage() {
+            state.language = state.language === 'en' ? 'zh' : 'en';
+            updateLocalization();
+            if (state.language === 'en') {
+                showToast("Language changed to English.", "info");
+            } else {
+                showToast("已切换到简体中文语言环境。", "info");
+            }
+        }
+
+        function updateLocalization() {
+            const isEn = state.language === 'en';
+            const lang = isEn ? 'en' : 'zh';
+            const lDict = dict[lang];
+
+            // 头部与全局 Elements
+            document.getElementById('site-logo-text').innerText = lDict.logo;
+            document.getElementById('nav-home-btn').innerText = lDict.nav_home;
+            document.getElementById('nav-console-btn').innerText = lDict.nav_console;
+            
+            const authBtn = document.getElementById('header-auth-btn');
+            if (!state.isLoggedIn) {
+                authBtn.innerText = lDict.auth_btn;
+            } else {
+                authBtn.innerHTML = `<i class="fa-solid fa-user-shield text-xs mr-2"></i> ${lDict.auth_btn_logged}`;
+            }
+
+            // 🚀 更新注册页面的公司/手机号/短信验证码国际化文案
+            document.getElementById('reg-pg-title').innerText = lDict.reg_pg_title;
+            document.getElementById('reg-pg-subtitle').innerText = lDict.reg_pg_subtitle;
+            document.getElementById('reg-pg-user-lbl').innerText = lDict.reg_pg_user_lbl;
+            document.getElementById('reg-pg-company-lbl').innerText = lDict.reg_pg_company_lbl;
+            document.getElementById('reg-pg-phone-lbl').innerText = lDict.reg_pg_phone_lbl;
+            document.getElementById('reg-pg-code-lbl').innerText = lDict.reg_pg_code_lbl;
+            document.getElementById('reg-pg-sms-btn').innerText = lDict.reg_pg_sms_btn;
+            document.getElementById('reg-pg-pass-lbl').innerText = lDict.reg_pg_pass_lbl;
+            document.getElementById('reg-pg-confirm-lbl').innerText = lDict.reg_pg_confirm_lbl;
+            document.getElementById('reg-pg-agree').innerText = lDict.reg_pg_agree;
+            document.getElementById('reg-pg-btn-txt').innerText = lDict.reg_pg_btn_txt;
+
+            // Placeholders 自适应翻译更新
+            document.getElementById('reg-company-input').placeholder = isEn ? "ZhiQi AI Corp" : "请输入公司名称";
+            document.getElementById('reg-phone-input').placeholder = isEn ? "+86 138-0000-0000" : "请输入手机号";
+            document.getElementById('reg-code-input').placeholder = isEn ? "6-digit code" : "请输入6位验证码";
+
+            // 通知 Dropdown
+            document.getElementById('notif-title-text').innerText = lDict.notif_title;
+            document.getElementById('notif-clear-text').innerText = lDict.notif_clear;
+            document.getElementById('notif-viewall-text').innerHTML = lDict.notif_viewall;
+            document.getElementById('notif-badge-1').innerText = lDict.notif_badge_1;
+            document.getElementById('notif-badge-2').innerText = lDict.notif_badge_2;
+            document.getElementById('notif-badge-3').innerText = lDict.notif_badge_3;
+            document.getElementById('notif-desc-1').innerText = lDict.notif_desc_1;
+            document.getElementById('notif-desc-2').innerText = lDict.notif_desc_2;
+            document.getElementById('notif-desc-3').innerText = lDict.notif_desc_3;
+            document.getElementById('notif-time-1').innerText = lDict.notif_time_1;
+            document.getElementById('notif-time-2').innerText = lDict.notif_time_2;
+            document.getElementById('notif-time-3').innerText = lDict.notif_time_3;
+
+            // 首页 (Home Page Section)
+            document.getElementById('hero-badge-text').innerText = lDict.hero_badge;
+            document.getElementById('hero-title-1').innerText = lDict.hero_title_1;
+            document.getElementById('hero-title-2').innerText = lDict.hero_title_2;
+            document.getElementById('hero-subtitle').innerText = lDict.hero_subtitle;
+            document.getElementById('hero-get-started-text').innerText = lDict.hero_btn;
+
+            // 热门模型
+            document.getElementById('hot-sub-text').innerText = lDict.hot_sub;
+            document.getElementById('hot-title-text').innerText = lDict.hot_title;
+            document.getElementById('hot-desc-text').innerText = lDict.hot_desc;
+            document.getElementById('hot-view-all-btn').innerText = lDict.hot_view_all;
+            document.getElementById('model-tag-1').innerText = lDict.model_tag_1;
+            document.getElementById('model-tag-2').innerText = lDict.model_tag_2;
+            document.getElementById('model-tag-3').innerText = lDict.model_tag_3;
+            document.getElementById('model-tag-4').innerText = lDict.model_tag_4;
+            document.getElementById('model-desc-1').innerText = lDict.model_desc_1;
+            document.getElementById('model-desc-2').innerText = lDict.model_desc_2;
+            document.getElementById('model-desc-3').innerText = lDict.model_desc_3;
+            document.getElementById('model-desc-4').innerText = lDict.model_desc_4;
+
+            // 核心优势
+            document.getElementById('adv-sub-text').innerText = lDict.adv_sub;
+            document.getElementById('adv-title-text').innerText = lDict.adv_title;
+            document.getElementById('adv-desc-text').innerText = lDict.adv_desc;
+            document.getElementById('adv-card-title-1').innerText = lDict.adv_ct_1;
+            document.getElementById('adv-card-title-2').innerText = lDict.adv_ct_2;
+            document.getElementById('adv-card-title-3').innerText = lDict.adv_ct_3;
+            document.getElementById('adv-card-desc-1').innerText = lDict.adv_cd_1;
+            document.getElementById('adv-card-desc-2').innerText = lDict.adv_cd_2;
+            document.getElementById('adv-card-desc-3').innerText = lDict.adv_cd_3;
+
+            // 付费计划
+            document.getElementById('price-sub-text').innerText = lDict.price_sub;
+            document.getElementById('price-title-text').innerText = lDict.price_title;
+            document.getElementById('price-desc-text').innerText = lDict.price_desc;
+            
+            document.getElementById('p1-title').innerText = lDict.p1_title;
+            document.getElementById('p1-sub').innerText = lDict.p1_sub;
+            document.getElementById('p1-desc').innerText = lDict.p1_desc;
+            document.getElementById('p1-feat-1').innerText = lDict.p1_feat_1;
+            document.getElementById('p1-feat-2').innerText = lDict.p1_feat_2;
+            document.getElementById('p1-feat-3').innerText = lDict.p1_feat_3;
+            document.getElementById('p1-feat-4').innerText = lDict.p1_feat_4;
+            document.getElementById('p1-btn').innerText = lDict.p1_btn;
+
+            document.getElementById('p2-title').innerText = lDict.p2_title;
+            document.getElementById('p2-sub').innerText = lDict.p2_sub;
+            document.getElementById('p2-desc').innerText = lDict.p2_desc;
+            document.getElementById('p2-feat-1').innerText = lDict.p2_feat_1;
+            document.getElementById('p2-feat-2').innerText = lDict.p2_feat_2;
+            document.getElementById('p2-feat-3').innerText = lDict.p2_feat_3;
+            document.getElementById('p2-feat-4').innerText = lDict.p2_feat_4;
+            document.getElementById('p2-feat-5').innerText = lDict.p2_feat_5;
+            document.getElementById('p2-btn').innerText = lDict.p2_btn;
+
+            document.getElementById('p3-title').innerText = lDict.p3_title;
+            document.getElementById('p3-price-text').innerText = lDict.p3_price;
+            document.getElementById('p3-sub').innerText = lDict.p3_sub;
+            document.getElementById('p3-desc').innerText = lDict.p3_desc;
+            document.getElementById('p3-feat-1').innerText = lDict.p3_feat_1;
+            document.getElementById('p3-feat-2').innerText = lDict.p3_feat_2;
+            document.getElementById('p3-feat-3').innerText = lDict.p3_feat_3;
+            document.getElementById('p3-feat-4').innerText = lDict.p3_feat_4;
+            document.getElementById('p3-btn').innerText = lDict.p3_btn;
+
+            // 控制台侧边栏 (Console Sidebar Categories)
+            document.getElementById('side-cat-1').innerText = lDict.side_cat_1;
+            document.getElementById('side-cat-2').innerText = lDict.side_cat_2;
+            document.getElementById('side-cat-3').innerText = lDict.side_cat_3;
+            document.getElementById('side-cat-4').innerText = lDict.side_cat_4;
+
+            document.getElementById('side-item-1').innerText = lDict.side_item_1;
+            document.getElementById('side-item-2').innerText = lDict.side_item_2;
+            document.getElementById('side-item-3').innerText = lDict.side_item_3;
+            document.getElementById('side-item-4').innerText = lDict.side_item_4;
+            document.getElementById('side-item-5').innerText = lDict.side_item_5;
+            document.getElementById('side-item-6').innerText = lDict.side_item_6;
+            document.getElementById('side-item-7').innerText = lDict.side_item_7;
+            document.getElementById('side-item-8').innerText = lDict.side_item_8;
+            document.getElementById('side-item-9').innerText = lDict.side_item_9;
+            document.getElementById('side-item-10').innerText = lDict.side_item_10;
+            document.getElementById('side-item-11').innerText = lDict.side_item_11;
+            document.getElementById('side-item-12').innerText = lDict.side_item_12;
+            document.getElementById('side-item-13').innerText = lDict.side_item_13;
+            document.getElementById('side-item-14').innerText = lDict.side_item_14;
+            document.getElementById('side-item-15').innerText = lDict.side_item_15;
+            document.getElementById('side-item-16').innerText = lDict.side_item_16;
+
+            // Playground Subpage
+            document.getElementById('play-title').innerText = lDict.play_title;
+            document.getElementById('play-desc').innerText = lDict.play_desc;
+            document.getElementById('play-sys-label').innerText = lDict.play_sys;
+            document.getElementById('play-welcome-msg').innerText = lDict.play_welcome;
+            document.getElementById('play-send-btn').innerText = lDict.play_send;
+            document.getElementById('play-tuning-title').innerText = lDict.play_tuning;
+            document.getElementById('play-temp-desc').innerText = lDict.play_temp_d;
+            document.getElementById('play-tokens-desc').innerText = lDict.play_tokens_d;
+
+            // Chat Consoles
+            document.getElementById('chat-feat-title').innerText = lDict.chat_title;
+            document.getElementById('chat-feat-desc').innerText = lDict.chat_desc;
+            document.getElementById('chat-apply-btn').innerText = lDict.chat_btn;
+
+            // Dashboard
+            document.getElementById('dash-title').innerText = lDict.dash_title;
+            document.getElementById('dash-desc').innerText = lDict.dash_desc;
+            document.getElementById('dash-live-text').innerText = lDict.dash_live;
+            document.getElementById('card-label-1').innerText = lDict.dash_c1_title;
+            document.getElementById('card-change-1').innerText = lDict.dash_c1_desc;
+            document.getElementById('card-label-2').innerText = lDict.dash_c2_title;
+            document.getElementById('card-desc-2').innerText = lDict.dash_c2_desc;
+            document.getElementById('card-label-3').innerText = lDict.dash_c3_title;
+            document.getElementById('card-action-3').innerHTML = lDict.dash_c3_desc;
+            document.getElementById('card-label-4').innerText = lDict.dash_c4_title;
+            document.getElementById('card-desc-4').innerText = lDict.dash_c4_desc;
+            document.getElementById('dash-chart-title').innerText = lDict.dash_chart_title;
+            document.getElementById('dash-chart-unit').innerText = lDict.dash_chart_unit;
+            document.getElementById('dash-peak-text').innerText = lDict.dash_peak;
+            document.getElementById('day-4').innerText = lDict.day_4;
+
+            // Key table columns
+            document.getElementById('tok-m-title').innerText = lDict.tok_m_title;
+            document.getElementById('tok-m-desc').innerText = lDict.tok_m_desc;
+            document.getElementById('tok-m-create-btn').innerText = lDict.tok_m_btn;
+            document.getElementById('table-col-1').innerText = lDict.tab_col_1;
+            document.getElementById('table-col-2').innerText = lDict.tab_col_2;
+            document.getElementById('table-col-3').innerText = lDict.tab_col_3;
+            document.getElementById('table-col-4').innerText = lDict.tab_col_4;
+            document.getElementById('table-col-5').innerText = lDict.tab_col_5;
+            document.getElementById('table-col-6').innerText = lDict.tab_col_6;
+
+            // Usage logs
+            document.getElementById('logs-use-title').innerText = lDict.logs_use_title;
+            document.getElementById('logs-use-desc').innerText = lDict.logs_use_desc;
+            document.getElementById('th-1').innerText = lDict.th_1;
+            document.getElementById('th-2').innerText = lDict.th_2;
+            document.getElementById('th-3').innerText = lDict.th_3;
+            document.getElementById('th-4').innerText = lDict.th_4;
+            document.getElementById('th-5').innerText = lDict.th_5;
+            document.getElementById('th-6').innerText = lDict.th_6;
+
+            // Image generation
+            document.getElementById('logs-img-title').innerText = lDict.logs_img_title;
+            document.getElementById('logs-img-desc').innerText = lDict.logs_img_desc;
+            document.getElementById('logs-img-empty-title').innerText = lDict.logs_img_empty_title;
+            document.getElementById('logs-img-empty-desc').innerText = lDict.logs_img_empty_desc;
+
+            // Task list
+            document.getElementById('logs-task-title').innerText = lDict.logs_task_title;
+            document.getElementById('logs-task-desc').innerText = lDict.logs_task_desc;
+            document.getElementById('logs-task-card-title').innerText = lDict.logs_task_card_title;
+            document.getElementById('logs-task-card-desc').innerText = lDict.logs_task_card_desc;
+
+            // Wallet & Profile settings
+            document.getElementById('wallet-title').innerText = lDict.wallet_title;
+            document.getElementById('wallet-desc').innerText = lDict.wallet_desc;
+            document.getElementById('wallet-btn-text').innerText = lDict.wallet_btn;
+            document.getElementById('wallet-c1-title').innerText = lDict.wallet_c1_t;
+            document.getElementById('wallet-c1-badge').innerText = lDict.wallet_c1_b;
+            document.getElementById('wallet-c2-title').innerText = lDict.wallet_c2_t;
+            document.getElementById('wallet-c2-desc').innerText = lDict.wallet_c2_d;
+            document.getElementById('wallet-c3-title').innerText = lDict.wallet_c3_t;
+            document.getElementById('wallet-c3-desc').innerText = lDict.wallet_c3_d;
+
+            document.getElementById('profile-title').innerText = lDict.profile_title;
+            document.getElementById('profile-desc').innerText = lDict.profile_desc;
+            document.getElementById('profile-f1-label').innerText = lDict.profile_f1;
+            document.getElementById('profile-f2-label').innerText = lDict.profile_f2;
+            document.getElementById('profile-btn-save').innerText = lDict.profile_save;
+
+            // Admin dash
+            document.getElementById('adm-c-title').innerText = lDict.adm_c_title;
+            document.getElementById('adm-c-badge').innerText = lDict.adm_c_badge;
+            document.getElementById('adm-s-title').innerText = lDict.adm_s_title;
+            document.getElementById('adm-s-desc').innerText = lDict.adm_s_desc;
+            document.getElementById('adm-m-title').innerText = lDict.adm_m_title;
+            document.getElementById('adm-m-c1-desc').innerText = lDict.adm_m_c1_desc;
+            document.getElementById('adm-m-c2-desc').innerText = lDict.adm_m_c2_desc;
+            document.getElementById('adm-m-c1-badge').innerText = lDict.adm_m_c1_badge;
+            document.getElementById('adm-m-c2-badge').innerText = lDict.adm_m_c2_badge;
+            document.getElementById('adm-d-title').innerText = lDict.adm_d_title;
+            document.getElementById('adm-d-desc').innerText = lDict.adm_d_desc;
+            document.getElementById('adm-r-title').innerText = lDict.adm_r_title;
+            document.getElementById('adm-r-desc').innerText = lDict.adm_r_desc;
+            document.getElementById('adm-u-title').innerText = lDict.adm_u_title;
+            document.getElementById('adm-u-desc').innerText = lDict.adm_u_desc;
+            document.getElementById('adm-g-title').innerText = lDict.adm_g_title;
+            document.getElementById('adm-g-desc').innerText = lDict.adm_g_desc;
+
+            // Footer
+            document.getElementById('foot-title').innerText = lDict.foot_title;
+            document.getElementById('foot-desc').innerText = lDict.foot_desc;
+            document.getElementById('foot-col-1-title').innerText = lDict.foot_col_1;
+            document.getElementById('foot-col-2-title').innerText = lDict.foot_col_2;
+            document.getElementById('foot-col-3-title').innerText = lDict.foot_col_3;
+            document.getElementById('foot-copyright').innerHTML = lDict.foot_copyright;
+            document.getElementById('foot-status').innerHTML = lDict.foot_status;
+
+            // 🚀 核心登录/注册多语言 UI 注入更新
+            document.getElementById('login-pg-title').innerText = lDict.login_pg_title;
+            document.getElementById('login-pg-subtitle').innerText = lDict.login_pg_subtitle;
+            document.getElementById('login-pg-email-lbl').innerText = lDict.login_pg_email_lbl;
+            document.getElementById('login-pg-pass-lbl').innerText = lDict.login_pg_pass_lbl;
+            document.getElementById('login-pg-forgot').innerText = lDict.login_pg_forgot;
+            document.getElementById('login-pg-remember').innerText = lDict.login_pg_remember;
+            document.getElementById('login-pg-btn-txt').innerText = lDict.login_pg_btn_txt;
+            document.getElementById('login-pg-or').innerText = lDict.login_pg_or;
+            document.getElementById('login-pg-no-acc').innerText = lDict.login_pg_no_acc;
+            document.getElementById('login-pg-signup-link').innerText = lDict.login_pg_signup_link;
+
+            document.getElementById('reg-pg-title').innerText = lDict.reg_pg_title;
+            document.getElementById('reg-pg-subtitle').innerText = lDict.reg_pg_subtitle;
+            document.getElementById('reg-pg-user-lbl').innerText = lDict.reg_pg_user_lbl;
+            document.getElementById('reg-pg-email-lbl').innerText = lDict.reg_pg_email_lbl;
+            document.getElementById('reg-pg-pass-lbl').innerText = lDict.reg_pg_pass_lbl;
+            document.getElementById('reg-pg-confirm-lbl').innerText = lDict.reg_pg_confirm_lbl;
+            document.getElementById('reg-pg-agree').innerText = lDict.reg_pg_agree;
+            document.getElementById('reg-pg-btn-txt').innerText = lDict.reg_pg_btn_txt;
+            document.getElementById('reg-pg-have-acc').innerText = lDict.reg_pg_have_acc;
+            document.getElementById('reg-pg-login-link').innerText = lDict.reg_pg_login_link;
+
+            document.getElementById('back-home-text-1').innerText = lDict.back_home;
+            document.getElementById('back-home-text-2').innerText = lDict.back_home;
+
+            renderTokens();
+        }
+
+        // ----------------------------------------------------
+        // 7. 操练场模拟数据测试
+        // ----------------------------------------------------
+        function handlePlaygroundKeyPress(e) {
+            if (e.key === 'Enter') {
+                sendPlaygroundMessage();
+            }
+        }
+
+        function updateParamValue(param) {
+            const slider = document.getElementById(`slider-${param}`);
+            const valSpan = document.getElementById(`${param}-val`);
+            valSpan.innerText = slider.value;
+        }
+
+        function sendPlaygroundMessage() {
+            const input = document.getElementById('playground-user-input');
+            const query = input.value.trim();
+            if (!query) return;
+
+            const selectedModel = document.getElementById('playground-model-select').value;
+            const history = document.getElementById('playground-chat-history');
+
+            // 插入用户提问
+            const userMsgDiv = document.createElement('div');
+            userMsgDiv.className = "flex items-start space-x-3 justify-end";
+            userMsgDiv.innerHTML = `
+                <div class="p-4 bg-blue-600/20 border border-blue-500/20 rounded-2xl rounded-tr-none text-sm leading-relaxed max-w-[80%] text-slate-200">
+                    ${query}
+                </div>
+                <div class="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0"><i class="fa-solid fa-code"></i></div>
+            `;
+            history.appendChild(userMsgDiv);
+            input.value = "";
+            history.scrollTop = history.scrollHeight;
+
+            // 模拟回复
+            const isEn = state.language === 'en';
+            let mockAnswer = isEn 
+                ? "Hello! ZhiQi API has intercepted this query. In this sandbox environment, we stream a high-fidelity mock response." 
+                : "您好！智启API已成功接管该请求。由于正在演示中，我们模拟了流式输出效果。您的统一网关请求运行正常！";
+            
+            if (selectedModel === 'deepseek-r1') {
+                mockAnswer = isEn
+                    ? `<think>\nResolving deepseek-reasoning pipeline...\n- Gateway routing delay: 89ms\n- Active validation passes.\n- Launching reasoning tree analysis...\n</think>\n\nYour prompt is successfully queried by DeepSeek-R1. Regarding your request: "${query}", our gateway cluster scales resources dynamically to secure the lowest cost.`
+                    : `<think>\n正在加载 deepseek-reasoning 思考链...\n- 客户端请求参数正常\n- 全局路由网关延迟: 89ms\n- 开启推理深度分析...\n</think>\n\n您的问题已被 DeepSeek-R1 捕获，在统一网关低价线路下性能表现卓越。对于您询问的 “${query}”，我们可以通过将大模型进行负载聚合来获得极致的可用性。`;
+            } else if (selectedModel === 'gpt-4o') {
+                mockAnswer = isEn
+                    ? `[OpenAI GPT-4o Gateway Resolution]\nFor your query: "${query}". With optimized concurrency pools activated, GPT-4o balances extreme performance with top logical precision.`
+                    : `[OpenAI GPT-4o 旗舰网关响应]\n针对您的提问: “${query}”。在智启的高并发通道保障下，由于 GPT-4o 具备极佳的全局逻辑和跨模态解析，我们推荐您在面向 C 端大流量场景时优先采用该统一端点配置。`;
+            } else if (selectedModel === 'claude-3-5') {
+                mockAnswer = isEn
+                    ? `[Anthropic Claude 3.5 Sonnet Response]\nPrompt validation complete. For your query: "${query}", Claude 3.5 generates solid program snippets with maximum structural durability.`
+                    : `[Anthropic Claude 3.5 Sonnet 响应]\n您的提示词逻辑已成功过检。我们对您的 “${query}” 提问进行了代码和行文结构双重规整。Claude 3.5 编写的核心程序鲁棒性较高，是多项目协作的不二之选。`;
+            }
+
+            // 模拟打字机流式输出
+            setTimeout(() => {
+                const botMsgDiv = document.createElement('div');
+                botMsgDiv.className = "flex items-start space-x-3";
+                botMsgDiv.innerHTML = `
+                    <div class="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0"><i class="fa-solid fa-robot"></i></div>
+                    <div class="p-4 bg-white/5 border border-white/5 rounded-2xl rounded-tl-none text-sm leading-relaxed max-w-[80%] text-slate-300">
+                        <span class="bot-text cursor-blink"></span>
+                    </div>
+                `;
+                history.appendChild(botMsgDiv);
+                history.scrollTop = history.scrollHeight;
+
+                const textSpan = botMsgDiv.querySelector('.bot-text');
+                let charIndex = 0;
+                
+                function typeChar() {
+                    if (charIndex < mockAnswer.length) {
+                        textSpan.textContent += mockAnswer.charAt(charIndex);
+                        charIndex++;
+                        history.scrollTop = history.scrollHeight;
+                        setTimeout(typeChar, Math.random() * 20 + 10);
+                    } else {
+                        textSpan.classList.remove('cursor-blink');
+                    }
+                }
+                typeChar();
+            }, 400);
+        }
+
+        // ----------------------------------------------------
+        // 8. 令牌（Secret Keys）渲染
+        // ----------------------------------------------------
+        function renderTokens() {
+            const tbody = document.getElementById('token-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = "";
+            state.tokens.forEach(tok => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-4 font-semibold text-white">${tok.name}</td>
+                    <td class="p-4 font-mono text-xs">
+                        <span class="bg-black/60 px-2.5 py-1.5 rounded-md border border-white/5 text-slate-300 mr-2 select-all">${tok.value}</span>
+                        <button onclick="copyToken('${tok.value}')" class="text-blue-400 hover:text-blue-300 transition-colors" title="Copy Secret">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </td>
+                    <td class="p-4 text-xs font-mono text-slate-400">${tok.qps} / s</td>
+                    <td class="p-4 text-xs font-mono text-slate-400">${tok.used}</td>
+                    <td class="p-4 text-xs text-slate-500">${tok.created}</td>
+                    <td class="p-4 text-right space-x-2">
+                        <button onclick="deleteToken('${tok.id}')" class="px-3 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-md text-xs transition-colors">
+                            ${state.language === 'en' ? 'Revoke' : '吊销'}
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openCreateTokenModal() {
+            document.getElementById('token-modal').classList.remove('hidden');
+        }
+
+        function closeCreateTokenModal() {
+            document.getElementById('token-modal').classList.add('hidden');
+        }
+
+        function submitCreateToken() {
+            const name = document.getElementById('new-token-name').value.trim() || 'New Secret Key';
+            const qps = document.getElementById('new-token-qps').value || '10';
+            const randomValue = 'zq_' + Math.random().toString(36).substring(2, 8) + '...' + Math.random().toString(36).substring(2, 6);
+            
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            state.tokens.push({
+                id: 'tok_' + Date.now(),
+                name: name,
+                value: randomValue,
+                qps: qps,
+                used: '0',
+                created: dateStr
+            });
+
+            renderTokens();
+            closeCreateTokenModal();
+            showToast(state.language === 'en' ? "Unified gateway secret token created successfully." : "新的 API 统一网关密钥已创建成功！", "success");
+            
+            document.getElementById('new-token-name').value = "";
+            document.getElementById('new-token-qps').value = "10";
+        }
+
+        function deleteToken(id) {
+            state.tokens = state.tokens.filter(t => t.id !== id);
+            renderTokens();
+            showToast(state.language === 'en' ? "API secret key revoked successfully." : "已成功吊销所选的 API Key。", "info");
+        }
+
+        function copyToken(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed'; 
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(state.language === 'en' ? "Secret copied to clipboard!" : "密钥已成功复制到剪贴板！", "success");
+            } catch (err) {
+                showToast(state.language === 'en' ? "Copy action failed." : "复制失败，请尝试在屏幕上手动选择复制。", "error");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // ----------------------------------------------------
+        // 9. 钱包与信息更新
+        // ----------------------------------------------------
+        function openRechargeModal() {
+            document.getElementById('recharge-modal').classList.remove('hidden');
+        }
+
+        function closeRechargeModal() {
+            document.getElementById('recharge-modal').classList.add('hidden');
+        }
+
+        function executeMockRecharge() {
+            state.userBalance += 500.00;
+            showConsoleTab('wallet'); 
+            closeRechargeModal();
+            showToast(state.language === 'en' ? "Successfully claimed ¥500 trial quota balance!" : "成功获得 500 元免费测试额度，当前总配额已扩充！", "success");
+        }
+
+        function saveProfile() {
+            showToast(state.language === 'en' ? "Profile metrics saved successfully." : "个人偏好设定保存成功，网关规则已完成实时重组同步！", "success");
+        }
+
+        function sendMockSMSCode() {
+            const phone = document.getElementById('reg-phone-input').value.trim();
+            if (!phone) {
+                showToast(state.language === 'en' ? "Please enter your phone number first!" : "请先输入手机号！", "error");
+                return;
+            }
+            const btn = document.getElementById('reg-pg-sms-btn');
+            btn.disabled = true;
+            let countdown = 60;
+            btn.innerText = countdown + "s";
+            
+            showToast(state.language === 'en' ? "SMS verification code sent successfully! (Code: 123456)" : "短信验证码已成功发往您的手机！(演示验证码: 123456)", "success");
+            
+            const interval = setInterval(() => {
+                countdown--;
+                if (countdown <= 0) {
+                    clearInterval(interval);
+                    btn.disabled = false;
+                    btn.innerText = state.language === 'en' ? "Get Code" : "获取验证码";
+                } else {
+                    btn.innerText = countdown + "s";
+                }
+            }, 1000);
+        }
+
+        // ----------------------------------------------------
+        // 10. 自定义 Toast 悬浮提醒
+        // ----------------------------------------------------
+        let toastTimeout;
+        function showToast(text, type = "success") {
+            const toast = document.getElementById('toast-message');
+            const toastText = document.getElementById('toast-text');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastText.innerText = text;
+
+            if (type === "success") {
+                toastIcon.className = "fa-solid fa-circle-check text-emerald-400 text-lg";
+                toast.className = "fixed bottom-6 right-6 z-[200] max-w-sm p-4 rounded-xl border border-emerald-500/30 glass-panel bg-black/95 shadow-[0_0_20px_rgba(16,185,129,0.25)] flex items-center space-x-3 transition-all transform translate-y-0 opacity-100 duration-500";
+            } else if (type === "info") {
+                toastIcon.className = "fa-solid fa-circle-info text-blue-400 text-lg";
+                toast.className = "fixed bottom-6 right-6 z-[200] max-w-sm p-4 rounded-xl border border-blue-500/30 glass-panel bg-black/95 shadow-[0_0_20px_rgba(59,130,246,0.25)] flex items-center space-x-3 transition-all transform translate-y-0 opacity-100 duration-500";
+            } else {
+                toastIcon.className = "fa-solid fa-triangle-exclamation text-rose-400 text-lg";
+                toast.className = "fixed bottom-6 right-6 z-[200] max-w-sm p-4 rounded-xl border border-rose-500/30 glass-panel bg-black/95 shadow-[0_0_20px_rgba(244,63,94,0.25)] flex items-center space-x-3 transition-all transform translate-y-0 opacity-100 duration-500";
+            }
+
+            toast.classList.remove('hidden');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.className = "fixed bottom-6 right-6 z-[200] max-w-sm p-4 rounded-xl border border-blue-500/30 glass-panel bg-black/90 shadow-[0_0_20px_rgba(59,130,246,0.2)] flex items-center space-x-3 transition-all transform translate-y-10 opacity-0 duration-500 pointer-events-none";
+                setTimeout(() => toast.classList.add('hidden'), 500);
+            }, 4000);
+        }
+    </script>
+</body>
+</html>
